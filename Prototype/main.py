@@ -4,9 +4,10 @@ import os
 import math
 
 # 디렉토리 설정
-video_path = os.path.join("video", "test_video_2.mp4")  # 새로운 테스트 영상 경로
-result_dir = "result"  # 결과 파일 저장 폴더
-capture_dir = "capture"  # 캡처된 이미지 저장 폴더
+base_dir = os.path.dirname(os.path.abspath(__file__))  # 현재 스크립트 위치 (Prototype 폴더)
+video_path = os.path.join(base_dir, "video", "test_video_2.mp4")  # 절대 경로 변환,  새로운 테스트 영상 경로
+result_dir = os.path.join(base_dir, "result")  # Prototype/result, 결과 파일 저장 폴더
+capture_dir = os.path.join(base_dir, "capture")  # Prototype/capture, 캡처된 이미지 저장 폴더
 os.makedirs(result_dir, exist_ok=True)
 os.makedirs(capture_dir, exist_ok=True)
 
