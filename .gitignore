@@ -33,15 +33,21 @@ build/
 # =========================
 # OpenCV 라이브러리 폴더 (로컬 경로로 복사된 경우)
 # =========================
-OpenCV/
+ParkGolfBallTracking/OpenCV/
 
 # =========================
 # 테스트용 비디오 및 결과물
 # =========================
 source/
-OpenCV_CPP/OpenCV_CPP/video/
-OpenCV_CPP/OpenCV_CPP/result/
-OpenCV_CPP/OpenCV_CPP/capture/
+예비 테스트 영상/
+OpenCV_TP/OpenCV_CPP/OpenCV_CPP/video/
+OpenCV_TP/OpenCV_CPP/OpenCV_CPP/result/
+OpenCV_TP/OpenCV_CPP/OpenCV_CPP/capture/
+
+# =========================
+# 유니티 호출 카메라 API 및 함수 값
+# =========================
+카메라 API 및 함수 값/
 
 # =========================
 # 기타

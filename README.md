@@ -2,7 +2,8 @@
 
 대구가톨릭대학교 창의설계 팀프로젝트
 
-Jaemin git push test
+OpenCV_CPP/
+: C++로 구성된 테스트 용 프로토타입
 
-git push test
-git push test2
+ParkGolfBallTracking/
+: C++로 구성된 DLL
