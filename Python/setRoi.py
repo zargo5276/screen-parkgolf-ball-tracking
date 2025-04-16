@@ -55,4 +55,4 @@ def setRoi():
     return None
     # Return 값은 없지만 명시는 하기로 함.
 
-setRoi()
+# setRoi()

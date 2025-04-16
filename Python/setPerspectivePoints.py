@@ -12,16 +12,13 @@ points = []
 
 # ROI 로딩
 def load_roi(filename='roi_config.txt'):
-    try:
-        with open(filename, 'r') as f:
-            x, y, w, h = map(int, f.readline().split())
-        return x, y, w, h
-    except Exception as e: # 해당부분 쳐낼수있으면 쳐내기
-        print(f"ROI 설정 파일을 불러오는 데 실패했습니다: {e}")
-        return None
+    with open(filename, 'r') as f:
+        x, y, w, h = map(int, f.readline().split())
+    return x, y, w, h
 
 def mouse_callback(event, x, y, flags, param):
     global points
+
     if event == cv2.EVENT_LBUTTONDOWN: # 마우스 좌클릭을 포인트로 찍겠다.
         if len(points) < 4: # 점이 0~3, 4개
             points.append((x, y)) # 클릭한 좌표 (x, y)를 튜플 형태로 points 리스트에 추가
@@ -95,6 +92,6 @@ def setPerspectivePoints():
 
     cap.release()
     cv2.destroyAllWindows()
-    return points  # 나중에 바로 사용할 수 있도록 리턴도 가능
+    return None
 
-setPerspectivePoints()
+# setPerspectivePoints()
