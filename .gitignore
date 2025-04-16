@@ -79,9 +79,6 @@ OpenCV_TP/OpenCV_CPP/OpenCV_CPP/capture/
 *.avi
 *.mov
 *.mkv
-*.jpg
-*.jpeg
-*.png
 *.bmp
 *.csv
 *.json

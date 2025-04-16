@@ -19,11 +19,11 @@ def setRoi():
     config_file = 'roi_config.txt'
 
     # Log Settings
-    logging.basicConfig(filename='debug.log', level = logging.INFO,
-                        format = '%(asctime)s - %(levelname)s - %(message)s')
+    logging.basicConfig(filename='debug.log', level = logging.INFO, # 로그 레벨 INFO 이상의 로그 출력을 debug.log에 저장
+                        format = '%(asctime)s - %(levelname)s - %(message)s') # 기록 시간 - 심각도 수준 - 메시지 내용
 
     # activate cam
-    cap = cv2.VideoCapture(camNum) 
+    cap = cv2.VideoCapture(camNum) # 카메라 활성화, 메모리에 올림, 카메라 켜는 건 아님.
 
     # debug
     if not cap.isOpened():
@@ -32,11 +32,14 @@ def setRoi():
 
     # ROI Setting
     if os.path.exists(config_file):
-        camstatus, frame = cap.read()
+        camstatus, frame = cap.read() # camstatus : bool
         if camstatus:
-            roi = cv2.selectROI("select ROI", frame, False, False)
+            roi = cv2.selectROI("select ROI", frame, False, False) # frame : 이미지를 프레임단위로 가져옴
+                                                                # > 이미지가 영상처럼 보이게 됨.
             cv2.destroyWindow("select ROI")
             x, y, w, h = roi
+            # ROI 설정 후 종료
+            # 실제 프로그램에서는 설정 후 저장이 필요함. 저장을 할 지 말지 사용자 설정이 필요.
 
             with open(config_file, 'w') as config_f:
                 config_f.write(f"{x} {y} {w} {h}")
@@ -48,5 +51,8 @@ def setRoi():
     # Release resources
     cap.release() # camera use release
     cv2.destroyAllWindows() # cv2 window release
-
+    # Rem을 다 꺼줌. 필요한 두 줄
     return None
+    # Return 값은 없지만 명시는 하기로 함.
+
+setRoi()
