@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 import os
 import logging
-import connectedCam
+import Python.camSetting.connectedCam as connectedCam
 
 # 로그 설정
 logging.basicConfig(filename='../log/debug.log', level=logging.INFO,

@@ -1,44 +1,49 @@
-# 1번 좌표 : 좌상단
-# 2번 좌표 : 우상단
-# 3번 좌표 : 좌하단
-# 4번 좌표 : 우하단
+### => 구역 구분
+# => 코드 주석
 
 import cv2
 import logging
 import os
-import sys
 import numpy as np
-
-# 상위 디렉토리에서 connectedCam 모듈 import
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import connectedCam
 
+###전역변수 선언
+# 전역변수로 points list 선언
 points = []
 
+# 마우스 클릭에 대한 동작 함수
 def mouse_callback(event, x, y, flags, param):
     global points
     if event == cv2.EVENT_LBUTTONDOWN and len(points) < 4:
         points.append((x, y))
-        print(f"Point {len(points)}: ({x}, {y})")
 
-def setRoiWithPerspectivePoints():
+# ROI 및 투시 변환 함수
+def setROIWithPerspectivePoints():
+    ###선언 구역
     global points
 
     camNum = connectedCam.setCamNum()
+    
+    # Python 폴더 절대 경로
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    # roiWithPerspective 결과 경로
     result_file = os.path.join(base_dir, 'camSetResult', 'roiWithPerspective.txt')
+    # log 파일 경로
     log_file = os.path.join(base_dir, 'log', 'debug.log')
 
     # 로그 설정
     logging.basicConfig(filename=log_file, level=logging.INFO,
                         format='%(asctime)s - %(levelname)s - %(message)s')
 
+    ### 동작 구현
     cap = cv2.VideoCapture(camNum)
-    if not cap.isOpened():
-        logging.error("카메라를 열 수 없습니다.")
-        return
+    if not cap.isOpened() :
+        logging.error("Can't open the Camera.")
+        exit()
 
-    cv2.namedWindow("Select 4 Perspective Points")
+    # 창 띄우기
+    cv2.namedWindow("Select 4 Perspective Points", cv2.WINDOW_NORMAL)
+    # 마우스 입력 동작 선언
     cv2.setMouseCallback("Select 4 Perspective Points", mouse_callback)
 
     matrix = None
@@ -46,16 +51,17 @@ def setRoiWithPerspectivePoints():
     config_saved = False
 
     while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
-
+        status, frame = cap.read()
+        if not status:
+            logging.error("Can't open the Camera.")
+            exit()
+        
         temp = frame.copy()
-
+        
         if len(points) < 4:
-            for idx, pt in enumerate(points):
+            for num, pt in enumerate(points): #enumerate 는 리스트의 인덱스 넘버와 함께 불러오기기
                 cv2.circle(temp, pt, 5, (0, 255, 0), -1)
-                cv2.putText(temp, str(idx+1), (pt[0]+10, pt[1]),
+                cv2.putText(temp, str(num+1), (pt[0]+10, pt[1]),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
             cv2.imshow("Select 4 Perspective Points", temp)
         else:
@@ -64,8 +70,7 @@ def setRoiWithPerspectivePoints():
                 with open(result_file, 'w') as f:
                     for pt in points:
                         f.write(f"{pt[0]} {pt[1]}\n")
-                print("✔ 4개 좌표 저장 완료 (roiWithPerspective.txt)")
-
+                
                 # 투시변환 계산
                 x_min = min(p[0] for p in points)
                 y_min = min(p[1] for p in points)
@@ -82,25 +87,31 @@ def setRoiWithPerspectivePoints():
                 ])
                 matrix = cv2.getPerspectiveTransform(src_pts, dst_pts)
                 config_saved = True
-
+            
             # 투시변환 + ROI 적용 결과 표시
             warped = cv2.warpPerspective(frame, matrix, (roi[2], roi[3]))
-            cv2.putText(warped, "설정 완료! ESC 종료 / R 재설정", (10, 30),
+            cv2.putText(warped, "Completed! Hit the 'ESC' for exit or 'R' for reset.", (10, 30),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
             cv2.imshow("Select 4 Perspective Points", warped)
 
+        ### 입력 대기 설정 구역
         key = cv2.waitKey(1) & 0xFF
-        if key == 27:  # ESC
+        
+        if key == 27: # 27은 ESC
             break
+        
+        # 'r' 누르면 points 초기화
         elif key == ord('r'):
-            print("↺ 포인트 재설정")
             points.clear()
             config_saved = False
             matrix = None
             roi = None
-
-    cap.release()
-    cv2.destroyAllWindows()
+    
+    ### 초기화 구역
+    cap.release()               # 카메라 종료 및 메모리 초기화
+    cv2.destroyAllWindows()     # 화면 종료
+    
     return None
 
-# setRoiWithPerspectivePoints()
+### 테스트 구역
+setROIWithPerspectivePoints()
