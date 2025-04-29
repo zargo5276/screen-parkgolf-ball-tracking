@@ -8,8 +8,7 @@ import numpy as np
 import connectedCam
 
 ###전역변수 선언
-# 전역변수로 points list 선언
-points = []
+points = []     # 전역변수로 points list 선언
 
 # 마우스 클릭에 대한 동작 함수
 def mouse_callback(event, x, y, flags, param):
@@ -24,15 +23,11 @@ def setROIWithPerspectivePoints():
 
     camNum = connectedCam.setCamNum()
     
-    # Python 폴더 절대 경로
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    # roiWithPerspective 결과 경로
-    result_file = os.path.join(base_dir, 'camSetResult', 'roiWithPerspective.txt')
-    # log 파일 경로
-    log_file = os.path.join(base_dir, 'log', 'debug.log')
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))          # Python 폴더 절대 경로
+    result_file = os.path.join(base_dir, 'camSetResult', 'roiWithPerspective.txt')  # roiWithPerspective 결과 경로
+    log_file = os.path.join(base_dir, 'log', 'debug.log')                           # log 파일 경로
 
-    # 로그 설정
-    logging.basicConfig(filename=log_file, level=logging.INFO,
+    logging.basicConfig(filename=log_file, level=logging.INFO,                  # 로그 설정
                         format='%(asctime)s - %(levelname)s - %(message)s')
 
     ### 동작 구현
@@ -41,10 +36,8 @@ def setROIWithPerspectivePoints():
         logging.error("Can't open the Camera.")
         exit()
 
-    # 창 띄우기
-    cv2.namedWindow("Select 4 Perspective Points", cv2.WINDOW_NORMAL)
-    # 마우스 입력 동작 선언
-    cv2.setMouseCallback("Select 4 Perspective Points", mouse_callback)
+    cv2.namedWindow("Select 4 Perspective Points", cv2.WINDOW_NORMAL)     # 창 띄우기
+    cv2.setMouseCallback("Select 4 Perspective Points", mouse_callback)   # 마우스 입력 동작 선언
 
     matrix = None
     roi = None
@@ -59,7 +52,7 @@ def setROIWithPerspectivePoints():
         temp = frame.copy()
         
         if len(points) < 4:
-            for num, pt in enumerate(points): #enumerate 는 리스트의 인덱스 넘버와 함께 불러오기기
+            for num, pt in enumerate(points):   # enumerate 는 리스트의 인덱스 넘버와 함께 불러오기기
                 cv2.circle(temp, pt, 5, (0, 255, 0), -1)
                 cv2.putText(temp, str(num+1), (pt[0]+10, pt[1]),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
@@ -97,11 +90,9 @@ def setROIWithPerspectivePoints():
         ### 입력 대기 설정 구역
         key = cv2.waitKey(1) & 0xFF
         
-        if key == 27: # 27은 ESC
+        if key == 27:                # 27은 ESC
             break
-        
-        # 'r' 누르면 points 초기화
-        elif key == ord('r'):
+        elif key == ord('r'):        # 'r' 누르면 points 초기화
             points.clear()
             config_saved = False
             matrix = None
