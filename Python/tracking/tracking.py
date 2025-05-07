@@ -1,171 +1,196 @@
-### => 구역 구분
-# => 코드 주석
-
 import cv2
 import numpy as np
 import os
 import logging
-import connectedCam
+import math
 
-### 전역변수 선언
-READY_COUNT_THRESHOLD = 30       # Ready 상태 판정용 정지 카운트 임계값
-LOST_COUNT_THRESHOLD = 3         # Shot2 판정용 연속 미탐지 임계값
-MOVE_THRESHOLD = 5               # 이동 거리 임계값 (pixels)
+### 📌 전역 변수 및 로그 설정
+# 프로젝트 루트 경로 및 로그 파일 위치 설정
+base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+log_file = os.path.join(base_dir, 'log', 'debug.log')
 
-# ROI, 투시변환 불러오기 함수
-def loadROIAndMatrix():
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    result_file = os.path.join(base_dir, 'camSetResult', 'roiWithPerspective.txt')
+# 에러 로그만 기록 (디버깅용)
+logging.basicConfig(filename=log_file, level=logging.WARNING,
+                    format='%(asctime)s - %(levelname)s - %(filename)s - %(message)s')
 
-    points = []
-    with open(result_file, 'r') as f:
-        for line in f:
-            x, y = map(int, line.strip().split())
-            points.append((x, y))
+### 📌 카메라 번호 불러오기
+# 텍스트 파일로부터 카메라 번호를 불러오는 함수
+def get_camera_number():
+    cam_config_path = os.path.join(base_dir, 'camSetting', 'connectedCam.txt')
+    try:
+        with open(cam_config_path, 'r') as f:
+            num = int(f.readline().strip())
+            return num
+    except Exception as e:
+        logging.error(f"[ERROR] 카메라 번호 읽기 실패: {e}")
+        exit()
 
-    x_min = min(p[0] for p in points)
-    y_min = min(p[1] for p in points)
-    x_max = max(p[0] for p in points)
-    y_max = max(p[1] for p in points)
-    roi = (x_min, y_min, x_max - x_min, y_max - y_min)
+### 📌 ROI 및 투시변환 행렬 불러오기
+# 저장된 4개 좌표값을 이용해 ROI 영역 설정 및 투시변환 행렬 계산
+def load_roi_and_perspective():
+    roi_file = os.path.join(base_dir, 'camSetResult', 'roiWithPerspective.txt')
+    if not os.path.exists(roi_file):
+        logging.error(f"[ERROR] ROI 설정 파일이 존재하지 않습니다: {roi_file}")
+        exit()
 
-    src_pts = np.float32(points)
-    dst_pts = np.float32([
-        [0, 0],
-        [roi[2], 0],
-        [0, roi[3]],
-        [roi[2], roi[3]]
-    ])
-    matrix = cv2.getPerspectiveTransform(src_pts, dst_pts)
+    try:
+        with open(roi_file, 'r') as f:
+            lines = f.readlines()
+            if len(lines) != 4:
+                logging.error("[ERROR] ROI 설정 파일에 좌표가 4개 존재하지 않습니다.")
+                exit()
 
-    return roi, matrix
+            points = [tuple(map(int, line.strip().split())) for line in lines]
 
-# 원형성 판단 함수
-def circularity(contour):
-    area = cv2.contourArea(contour)
-    perimeter = cv2.arcLength(contour, True)
-    if perimeter == 0:
-        return 0
-    return 4 * np.pi * (area / (perimeter * perimeter))
+        # ROI 좌표 계산 (사각형 영역)
+        x_min = min(p[0] for p in points)
+        y_min = min(p[1] for p in points)
+        x_max = max(p[0] for p in points)
+        y_max = max(p[1] for p in points)
+        roi = (x_min, y_min, x_max - x_min, y_max - y_min)
 
-# 거리 계산 함수
-def calc_distance(p1, p2):
-    return np.linalg.norm(np.array(p1) - np.array(p2))
+        # 투시변환 행렬 계산
+        src_pts = np.float32(points)
+        dst_pts = np.float32([
+            [0, 0],
+            [roi[2], 0],
+            [0, roi[3]],
+            [roi[2], roi[3]]
+        ])
+        matrix = cv2.getPerspectiveTransform(src_pts, dst_pts)
+        return roi, matrix
 
-# 메인 Tracking 함수
-def tracking():
-    ### 선언 구역
-    roi, matrix = loadROIAndMatrix()
+    except Exception as e:
+        logging.error(f"[ERROR] ROI 및 투시변환 불러오기 실패: {e}")
+        exit()
 
-    camNum = connectedCam.setCamNum()
+### 📌 공 탐지 함수
+# 이진화된 이미지에서 원형 객체를 찾아 공 후보를 판별
+def detect_ball(frame):
+    contours, _ = cv2.findContours(frame, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    min_circularity = 0.7  # 원형 정도 기준
+    min_radius = 5         # 최소 반지름
+    max_radius = 100       # 최대 반지름
+
+    best_center = None
+
+    for contour in contours:
+        ((x, y), radius) = cv2.minEnclosingCircle(contour)
+        if radius < min_radius or radius > max_radius:
+            continue
+        area = cv2.contourArea(contour)
+        perimeter = cv2.arcLength(contour, True)
+        if perimeter == 0:
+            continue
+        circularity = 4 * math.pi * area / (perimeter * perimeter)
+        if circularity > min_circularity:
+            best_center = (int(x), int(y))
+
+    return best_center  # 공 중심 좌표 반환
+
+### 📌 메인 트래킹 루프
+# 1. 카메라 영상에서 공의 위치를 프레임별로 추적
+# 2. Ready, Shot1, Shot2 상태 판단
+# 3. 이동 거리 및 방향 계산
+def tracking_main():
+    roi, perspective_matrix = load_roi_and_perspective()
+    camNum = get_camera_number()
     cap = cv2.VideoCapture(camNum)
 
     if not cap.isOpened():
-        print("Can't open camera.")
+        logging.error("[ERROR] 카메라를 열 수 없습니다.")
         exit()
 
-    background = None
-    prev_center = None
+    # 상태 추적용 변수
+    last_pos = None
     stop_counter = 0
-    lost_counter = 0
-    state = "INIT"
+    ready_state = False
+    ready_point = None
+    shot1_point = None
+    shot2_point = None
+    not_found_counter = 0
 
-    ### 동작 구역
     while True:
         ret, frame = cap.read()
         if not ret:
-            print("Failed to grab frame.")
+            logging.error("[ERROR] 프레임을 읽을 수 없습니다.")
             break
 
-        # 투시변환 + ROI 적용
-        warped = cv2.warpPerspective(frame, matrix, (roi[2], roi[3]))
+        # ROI 및 투시변환 적용
+        warped = cv2.warpPerspective(frame, perspective_matrix, (roi[2], roi[3]))
 
-        # 그레이스케일 변환
+        # 그레이 변환, 블러, 이진화
         gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
+        blur = cv2.GaussianBlur(gray, (7, 7), 0)
+        _, thresh = cv2.threshold(blur, 50, 255, cv2.THRESH_BINARY)
 
-        # 초기 배경 설정
-        if background is None:
-            background = gray.copy()
-            continue
+        # 공 탐지
+        ball_center = detect_ball(thresh)
 
-        # 배경 차이로 객체 검출
-        diff = cv2.absdiff(background, gray)
-        _, thresh = cv2.threshold(diff, 30, 255, cv2.THRESH_BINARY)
-        contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        if ball_center is not None:
+            not_found_counter = 0
 
-        candidates = []
-        for cnt in contours:
-            if cv2.contourArea(cnt) < 50:
-                continue
-            circ = circularity(cnt)
-            if circ > 0.7:
-                candidates.append(cnt)
+            # 이동 거리 계산
+            if last_pos is not None:
+                dx = ball_center[0] - last_pos[0]
+                dy = ball_center[1] - last_pos[1]
+                dist = math.hypot(dx, dy)
 
-        # 가장 원형성 높은 후보 선택
-        ball_center = None
-        if candidates:
-            best_cnt = max(candidates, key=lambda c: circularity(c))
-            (x, y), radius = cv2.minEnclosingCircle(best_cnt)
-            ball_center = (int(x), int(y))
-
-        # Ready/Shot1/Shot2 판단
-        if ball_center:
-            if prev_center:
-                dist = calc_distance(ball_center, prev_center)
-                if dist < MOVE_THRESHOLD:
+                # 일정 거리 미만이면 정지 상태로 판단
+                if dist < 5:
                     stop_counter += 1
                 else:
                     stop_counter = 0
-                    lost_counter = 0
+                    ready_state = False
             else:
                 stop_counter += 1
 
-            prev_center = ball_center
+            last_pos = ball_center
 
-            if state == "INIT" or state == "READY":
-                if stop_counter >= READY_COUNT_THRESHOLD:
-                    print("Ready")
-                    ready_pos = ball_center
-                    state = "READY"
-            elif state == "SHOT1":
-                lost_counter = 0  # 공이 다시 잡히면 미탐지 카운터 리셋
+            # 일정 시간 이상 정지 → Ready 상태로 전환
+            if stop_counter >= 15 and not ready_state:
+                print("Ready")
+                ready_state = True
+                ready_point = ball_center
 
-            # 이동 시작
-            if state == "READY" and stop_counter == 0:
+            # Ready 이후 다시 움직이면 Shot1 상태로 전환
+            elif ready_state and shot1_point is None and stop_counter < 3:
                 print("Shot1")
-                shot1_pos = ball_center
-                state = "SHOT1"
+                shot1_point = ball_center
+
+            elif ready_state and shot1_point is not None:
+                not_found_counter = 0  # 계속 추적
 
         else:
-            if state == "SHOT1":
-                lost_counter += 1
-                if lost_counter >= LOST_COUNT_THRESHOLD:
-                    print("Shot2")
-                    shot2_pos = prev_center
+            not_found_counter += 1
 
-                    # 속도 및 방향 계산
-                    dx = shot2_pos[0] - shot1_pos[0]
-                    dy = shot2_pos[1] - shot1_pos[1]
-                    speed = np.sqrt(dx**2 + dy**2)
-                    angle = np.degrees(np.arctan2(dy, dx))
+            # 일정 시간 이상 공이 안 보이면 Shot2 상태
+            if shot1_point is not None and not_found_counter >= 3:
+                print("Shot2")
+                shot2_point = last_pos
 
-                    print(f"Speed: {speed:.2f} pixels/frame")
-                    print(f"Direction: {angle:.2f} degrees")
+                # Ready → Shot2 거리 및 방향 계산
+                if ready_point and shot2_point:
+                    dx = shot2_point[0] - ready_point[0]
+                    dy = shot2_point[1] - ready_point[1]
+                    dist = math.hypot(dx, dy)
+                    direction = (dx, dy)
 
-                    break  # 프로그램 종료
+                    # 결과 출력
+                    print(f"Result: Distance={dist:.2f}, Direction={direction}")
 
-        # 화면 출력
-        if ball_center:
-            cv2.circle(warped, ball_center, 5, (0, 255, 0), -1)
-        cv2.imshow("Tracking", warped)
+                break  # 추적 종료
 
-        if cv2.waitKey(1) & 0xFF == 27:  # ESC
+        # ESC 키 입력 시 종료
+        key = cv2.waitKey(1) & 0xFF
+        if key == 27:
             break
 
-    ### 초기화 구역
+    # 자원 해제
     cap.release()
     cv2.destroyAllWindows()
 
-### 테스트 구역
+### 📌 실행 시작점
+# 프로그램이 직접 실행될 경우 트래킹 루프 시작
 if __name__ == "__main__":
-    tracking()
+    tracking_main()
