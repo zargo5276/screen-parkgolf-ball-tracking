@@ -4,7 +4,7 @@ import os
 import logging
 import math
 
-### 📌 전역 변수 및 로그 설정
+### 전역 변수 및 로그 설정
 # 프로젝트 루트 경로 및 로그 파일 위치 설정
 base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 log_file = os.path.join(base_dir, 'log', 'debug.log')
@@ -13,7 +13,7 @@ log_file = os.path.join(base_dir, 'log', 'debug.log')
 logging.basicConfig(filename=log_file, level=logging.WARNING,
                     format='%(asctime)s - %(levelname)s - %(filename)s - %(message)s')
 
-### 📌 카메라 번호 불러오기
+### 카메라 번호 불러오기
 # 텍스트 파일로부터 카메라 번호를 불러오는 함수
 def get_camera_number():
     cam_config_path = os.path.join(base_dir, 'camSetting', 'connectedCam.txt')
@@ -25,7 +25,18 @@ def get_camera_number():
         logging.error(f"[ERROR] 카메라 번호 읽기 실패: {e}")
         exit()
 
-### 📌 ROI 및 투시변환 행렬 불러오기
+### 캘리브레이션 값 불러오기
+def load_calibration():
+    calib_path = os.path.join(base_dir, 'camSetResult')
+    try:
+        mtx = np.load(os.path.join(calib_path, 'camera_matrix.npy'))
+        dist = np.load(os.path.join(calib_path, 'dist_coeffs.npy'))
+        return mtx, dist
+    except Exception as e:
+        logging.error(f"[ERROR] 캘리브레이션 파일 불러오기 실패: {e}")
+        exit()
+
+### ROI 및 투시변환 행렬 불러오기
 # 저장된 4개 좌표값을 이용해 ROI 영역 설정 및 투시변환 행렬 계산
 def load_roi_and_perspective():
     roi_file = os.path.join(base_dir, 'camSetResult', 'roiWithPerspective.txt')
@@ -64,7 +75,7 @@ def load_roi_and_perspective():
         logging.error(f"[ERROR] ROI 및 투시변환 불러오기 실패: {e}")
         exit()
 
-### 📌 공 탐지 함수
+### 공 탐지 함수
 # 이진화된 이미지에서 원형 객체를 찾아 공 후보를 판별
 def detect_ball(frame):
     contours, _ = cv2.findContours(frame, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -88,12 +99,13 @@ def detect_ball(frame):
 
     return best_center  # 공 중심 좌표 반환
 
-### 📌 메인 트래킹 루프
+### 메인 트래킹 루프
 # 1. 카메라 영상에서 공의 위치를 프레임별로 추적
 # 2. Ready, Shot1, Shot2 상태 판단
 # 3. 이동 거리 및 방향 계산
 def tracking_main():
     roi, perspective_matrix = load_roi_and_perspective()
+    camera_matrix, dist_coeffs = load_calibration()
     camNum = get_camera_number()
     cap = cv2.VideoCapture(camNum)
 
@@ -116,8 +128,14 @@ def tracking_main():
             logging.error("[ERROR] 프레임을 읽을 수 없습니다.")
             break
 
+        # 캘리브레이션 보정
+        undistorted = cv2.undistort(frame, camera_matrix, dist_coeffs)
+
         # ROI 및 투시변환 적용
-        warped = cv2.warpPerspective(frame, perspective_matrix, (roi[2], roi[3]))
+        warped = cv2.warpPerspective(undistorted, perspective_matrix, (roi[2], roi[3]))
+
+        resized = cv2.resize(warped, None, fx=0.5, fy=0.5)
+        cv2.imshow("Tracking View", resized)
 
         # 그레이 변환, 블러, 이진화
         gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
@@ -190,7 +208,7 @@ def tracking_main():
     cap.release()
     cv2.destroyAllWindows()
 
-### 📌 실행 시작점
+### 실행 시작점
 # 프로그램이 직접 실행될 경우 트래킹 루프 시작
 if __name__ == "__main__":
     tracking_main()

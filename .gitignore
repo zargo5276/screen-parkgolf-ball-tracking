@@ -75,7 +75,7 @@ OpenCV_TP/OpenCV_CPP/OpenCV_CPP/capture/
 # =========================
 # 기타
 # =========================
-*.mp4
+# *.mp4
 *.avi
 *.mov
 *.mkv

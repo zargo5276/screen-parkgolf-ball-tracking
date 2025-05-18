@@ -12,6 +12,7 @@ points = []     # 전역변수로 points list 선언
 base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))          # Python 폴더 절대 경로
 result_file = os.path.join(base_dir, 'camSetResult', 'roiWithPerspective.txt')  # roiWithPerspective 결과 경로
 log_file = os.path.join(base_dir, 'log', 'debug.log')                           # log 파일 경로
+calib_path = os.path.join(base_dir, 'camSetResult')  # Calibration 적용을 위한 값 호출
 
 logging.basicConfig(filename=log_file, level=logging.WARNING,                  # 로그 설정
                     format='%(asctime)s - %(levelname)s - %(filename)s - %(message)s')
@@ -28,12 +29,23 @@ def get_camera_number():
         num = int(f.readline().strip())
         return num
 
+# 카메라 내부 행렬, 왜곡 계수 불러옴
+def load_calibration():
+    try:
+        mtx = np.load(os.path.join(calib_path, 'camera_matrix.npy'))
+        dist = np.load(os.path.join(calib_path, 'dist_coeffs.npy'))
+        return mtx, dist
+    except Exception as e:
+        logging.error(f"[ERROR] 캘리브레이션 파일을 불러올 수 없습니다: {e}")
+        exit()
+
 # ROI 및 투시 변환 함수
 def setROIWithPerspectivePoints():
     ###선언 구역
     global points
     
     camNum = get_camera_number()
+    camera_matrix, dist_coeffs = load_calibration()
 
     ### 동작 구현
     cap = cv2.VideoCapture(camNum)
@@ -54,7 +66,9 @@ def setROIWithPerspectivePoints():
             logging.error("Can't open the Camera.")
             exit()
         
-        temp = frame.copy()
+        undistorted = cv2.undistort(frame, camera_matrix, dist_coeffs) # 렌즈 왜곡 보정 적용
+
+        temp = undistorted.copy()
         
         if len(points) < 4:
             for num, pt in enumerate(points):   # enumerate 는 리스트의 인덱스 넘버와 함께 불러오기기
@@ -62,6 +76,7 @@ def setROIWithPerspectivePoints():
                 cv2.putText(temp, str(num+1), (pt[0]+10, pt[1]),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
             cv2.imshow("Select 4 Perspective Points", temp)
+
         else:
             if not config_saved:
                 # 파일 저장
@@ -87,8 +102,8 @@ def setROIWithPerspectivePoints():
                 matrix = cv2.getPerspectiveTransform(src_pts, dst_pts) # cv2.getPerspectiveTransform(src_pts, dst_pts) 함수 내부 수식 이해 X
                 config_saved = True
             
-            # 투시변환 + ROI 적용 및및 결과 표시
-            warped = cv2.warpPerspective(frame, matrix, (roi[2], roi[3])) # cv2.warpPerspective(frame, matrix, (roi[2], roi[3])) 함수 내부 수식 이해 X
+            # 투시변환 + ROI 적용 및 결과 표시
+            warped = cv2.warpPerspective(undistorted, matrix, (roi[2], roi[3])) # cv2.warpPerspective(undistorted, matrix, (roi[2], roi[3])) 함수 내부 수식 이해 X
             cv2.putText(warped, "Completed! Hit the 'ESC' for exit or 'R' for reset.", (10, 30),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
             cv2.imshow("Select 4 Perspective Points", warped)
