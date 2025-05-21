@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 
+// 공이 깃발에 닿았는지 감지하는 트리거
 public class FlagTrigger : MonoBehaviour
 {
     public int holeNumber;
@@ -10,7 +11,7 @@ public class FlagTrigger : MonoBehaviour
         ballManager = FindObjectOfType<BallManager>();
     }
 
-    void OnTriggerEnter(Collider other)
+    void OnTriggerEnter(Collider other) //공이 트리거에 닿았는지 감지
     {
         GameObject currentBall = ballManager.GetCurrentBall();
 

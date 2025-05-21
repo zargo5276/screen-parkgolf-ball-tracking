@@ -2,11 +2,12 @@
 using System.IO;
 using System.Globalization;
 
-public class BallVelocityReceiver : MonoBehaviour
+// 외부 텍스트 파일에서 공의 속도와 방향을 읽고 Rigidbody에 적용
+public class BallVelocityReceiver : MonoBehaviour 
 {
     public Rigidbody rb;
     public float scaleFactor = 0.1f; // 속도 값 조절용
-    public string filePath = "Assets/StreamingAssets/ball_speed.txt";
+    public string filePath = "Assets/StreamingAssets/ball_speed.txt"; // 속도 파일 경로
 
     void Start()
     {
@@ -16,7 +17,7 @@ public class BallVelocityReceiver : MonoBehaviour
         ApplySpeedFromFile();
     }
 
-    public void ApplySpeedFromFile()
+    public void ApplySpeedFromFile() // 파일에서 속도, 각도를 읽어 공에 적용
     {
         if (!File.Exists(filePath))
         {
