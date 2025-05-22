@@ -15,7 +15,6 @@ os.makedirs(log_dir, exist_ok=True)
 logging.basicConfig(filename=log_file, level=logging.INFO,
                     format='%(message)s', encoding='utf-8')
 
-# 프로그램 시작 시간 로그 기록
 logging.info(f"\n\n=== Program started at {time.strftime('%Y-%m-%d %H:%M:%S')} ===")
 
 ### 거리 계산 함수
@@ -27,15 +26,14 @@ def get_average_center(positions):
     xs, ys = zip(*positions)
     return (sum(xs) // len(xs), sum(ys) // len(ys))
 
-### 각도 계산 함수 (기준: 위쪽)
+### 각도 계산 함수
 def calc_angle_deg(p1, p2):
     dx = p2[0] - p1[0]
     dy = p1[1] - p2[1]
     angle_rad = math.atan2(dx, dy)
-    angle_deg = math.degrees(angle_rad)
-    return angle_deg
+    return math.degrees(angle_rad)
 
-### 방향 텍스트 반환 함수
+### 방향 텍스트 반환
 def get_direction_text(angle):
     if -22.5 < angle <= 22.5:
         return "Forward"
@@ -53,29 +51,28 @@ def get_direction_text(angle):
         return "Left"
     elif -67.5 < angle <= -22.5:
         return "Forward-Left"
-    else:
-        return "Unknown"
+    return "Unknown"
 
-### 공 탐지 함수
+### HoughCircles 기반 공 탐지 함수
 def detect_ball(frame):
-    contours, _ = cv2.findContours(frame, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    min_circularity = 0.7
-    min_radius = 5
-    max_radius = 100
-    best_center = None
+    blur = cv2.GaussianBlur(frame, (9, 9), 2)
+    
+    circles = cv2.HoughCircles(
+        blur,
+        cv2.HOUGH_GRADIENT,
+        dp=1.2,               # ① 누적 그래디언트 해상도 비율
+        minDist=30,           # ② 탐지된 원 간의 최소 거리
+        param1=50,            # ③ 내부 Canny edge 기준값 (고주파)
+        param2=30,            # ④ 중심 검출 허용 기준값 (민감도)
+        minRadius=5,          # ⑤ 탐지할 원의 최소 반지름
+        maxRadius=50          # ⑥ 탐지할 원의 최대 반지름
+    )
 
-    for contour in contours:
-        ((x, y), radius) = cv2.minEnclosingCircle(contour)
-        if radius < min_radius or radius > max_radius:
-            continue
-        area = cv2.contourArea(contour)
-        perimeter = cv2.arcLength(contour, True)
-        if perimeter == 0:
-            continue
-        circularity = 4 * math.pi * area / (perimeter * perimeter)
-        if circularity > min_circularity:
-            best_center = (int(x), int(y))
-    return best_center
+    if circles is not None:
+        circles = np.uint16(np.around(circles))
+        x, y, _ = circles[0][0]  # 첫 번째 공만 사용
+        return (int(x), int(y))
+    return None
 
 ### 메인 추적 함수
 def simple_tracking():
@@ -85,12 +82,10 @@ def simple_tracking():
         logging.error(f"[ERROR] 비디오 열기 실패: {video_path}")
         return
 
-    # 영상 파일의 FPS 메타데이터 읽기
     fps = cap.get(cv2.CAP_PROP_FPS)
     if fps <= 0:
-        fps = 30  # 예외 발생 시 기본값 지정
+        fps = 30
 
-    # 실시간 FPS 측정용 변수 초기화
     start_time = time.time()
     frame_counter = 0
     avg_fps = 0
@@ -123,7 +118,6 @@ def simple_tracking():
 
         frame_count += 1
 
-        # 실시간 FPS 측정
         frame_counter += 1
         elapsed = time.time() - start_time
         if elapsed >= 1.0:
@@ -132,14 +126,12 @@ def simple_tracking():
             start_time = time.time()
 
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        blur = cv2.GaussianBlur(gray, (7, 7), 0)
-        # _, thresh = cv2.threshold(blur, 50, 255, cv2.THRESH_BINARY)
 
         filename = f"frame_{str(frame_count).zfill(5)}.png"
         save_path = os.path.join(capture_dir, filename)
-        cv2.imwrite(save_path, thresh)
+        cv2.imwrite(save_path, gray)
 
-        ball_center = detect_ball(thresh)
+        ball_center = detect_ball(gray)
         if ball_center is not None:
             logging.info(f"[Frame {frame_count}] 현재 공 중심좌표: {ball_center}")
             recent_positions.append(ball_center)
@@ -177,41 +169,40 @@ def simple_tracking():
                         result_log.append(f"Direction: {direction} ({angle:.2f}°)")
 
         # 시각화
+        display = frame.copy()
         if ball_center is not None:
             cx, cy = ball_center
-            cv2.putText(thresh, "Ball", (cx + 10, cy - 10),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
-            cv2.circle(thresh, (cx, cy), 3, (0, 0, 255), -1)
+            cv2.putText(display, "Ball", (cx + 10, cy - 10),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 0, 0), 2)
+            cv2.circle(display, (cx, cy), 5, (0, 0, 255), -1)
 
-        # 우측 패널
         panel_width = 300
-        panel = np.ones((thresh.shape[0], panel_width), dtype=np.uint8) * 255
-        cv2.putText(panel, "Result", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1.0, 0, 2)
-        cv2.putText(panel, f"Status: {state}", (10, 70), cv2.FONT_HERSHEY_SIMPLEX, 0.6, 0, 1)
-        cv2.putText(panel, f"FPS: {avg_fps:.2f}", (10, 105), cv2.FONT_HERSHEY_SIMPLEX, 0.6, 0, 1)
+        panel = np.ones((display.shape[0], panel_width, 3), dtype=np.uint8) * 255
+        cv2.putText(panel, "Result", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 0), 2)
+        cv2.putText(panel, f"Status: {state}", (10, 70), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1)
+        cv2.putText(panel, f"FPS: {avg_fps:.2f}", (10, 105), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1)
 
         if ready_center is not None:
-            cv2.putText(panel, f"Ready : {ready_center}", (10, 140), cv2.FONT_HERSHEY_SIMPLEX, 0.6, 0, 1)
+            cv2.putText(panel, f"Ready : {ready_center}", (10, 140), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1)
         if shot_center is not None:
-            cv2.putText(panel, f"Shot  : {shot_center}", (10, 180), cv2.FONT_HERSHEY_SIMPLEX, 0.6, 0, 1)
+            cv2.putText(panel, f"Shot  : {shot_center}", (10, 180), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1)
             distance_px = calc_distance(ready_center, shot_center)
             frame_diff = shot_frame - ready_frame
             time_sec = frame_diff / fps if fps > 0 else 0
             speed = distance_px / time_sec if time_sec > 0 else 0
             angle = calc_angle_deg(ready_center, shot_center)
             direction = get_direction_text(angle)
-            cv2.putText(panel, f"Speed     : {speed:.2f}", (10, 220), cv2.FONT_HERSHEY_SIMPLEX, 0.6, 0, 1)
-            cv2.putText(panel, f"Direction : {direction}", (10, 260), cv2.FONT_HERSHEY_SIMPLEX, 0.6, 0, 1)
+            cv2.putText(panel, f"Speed     : {speed:.2f}", (10, 220), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1)
+            cv2.putText(panel, f"Direction : {direction}", (10, 260), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1)
 
-        combined = np.hstack((thresh, panel))
+        combined = np.hstack((display, panel))
         last_combined = combined.copy()
         cv2.imshow("Ball Tracking with Info", combined)
 
         key = cv2.waitKey(int(1000 / fps))
         if key == 27 or cv2.getWindowProperty("Ball Tracking with Info", cv2.WND_PROP_VISIBLE) < 1:
             break
-
-    # 영상이 끝난 후에도 결과 화면 유지
+            
     while True:
         if last_combined is not None:
             cv2.imshow("Ball Tracking with Info", last_combined)
@@ -227,6 +218,5 @@ def simple_tracking():
     cap.release()
     cv2.destroyAllWindows()
 
-### 실행
 if __name__ == "__main__":
     simple_tracking()
