@@ -4,7 +4,7 @@ import glob
 import os
 import logging
 
-### 📌 전역 경로 및 로그 설정
+### 전역 경로 및 로그 설정
 base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 calib_image_dir = os.path.join(base_dir, 'camSetting', 'calib_images')
 save_path = os.path.join(base_dir, 'camSetResult')
@@ -13,7 +13,7 @@ log_file = os.path.join(base_dir, 'log', 'debug.log')
 logging.basicConfig(filename=log_file, level=logging.WARNING,
                     format='%(asctime)s - %(levelname)s - %(filename)s - %(message)s')
 
-### 📌 캘리브레이션 함수
+### 캘리브레이션 함수
 def setCalibrate(chessboard_size=(8, 6), square_size=30.0):
     cols, rows = chessboard_size
     objp = np.zeros((rows * cols, 3), np.float32)
@@ -71,7 +71,7 @@ def setCalibrate(chessboard_size=(8, 6), square_size=30.0):
         logging.error("[ERROR] 인식에 성공한 이미지가 없습니다. 캘리브레이션 중단.")
         return
 
-    # 🔧 카메라 캘리브레이션
+    # 카메라 캘리브레이션
     ret, mtx, dist, _, _ = cv2.calibrateCamera(objpoints, imgpoints, gray.shape[::-1], None, None)
 
     print(f"\n[INFO] RMS Error: {ret}")
@@ -86,6 +86,6 @@ def setCalibrate(chessboard_size=(8, 6), square_size=30.0):
 
     print(f"\n[INFO] 캘리브레이션 결과 저장 완료: {save_path}/")
 
-### 📌 테스트 실행
+### 테스트 실행
 if __name__ == "__main__":
     setCalibrate()
