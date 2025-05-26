@@ -80,7 +80,7 @@ def detect_ball(frame):
 ### 🎬 메인 추적 함수
 def simple_tracking():
     # 🎥 비디오 로드
-    video_path = os.path.join(base_dir, 'testvideo', 'test.mp4')
+    video_path = os.path.join(base_dir, 'testvideo', 'test2.mp4')
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         logging.error(f"[ERROR] 비디오 열기 실패: {video_path}")
