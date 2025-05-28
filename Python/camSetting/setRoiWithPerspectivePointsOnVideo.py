@@ -101,5 +101,5 @@ def setROIWithPerspectivePoints(video_path):
 
 ### 테스트
 if __name__ == "__main__":
-    video_path = os.path.join(base_dir, 'TestVideo', 'test2.mp4')
+    video_path = os.path.join(base_dir, 'TestVideo', 'GH010259.mp4')
     setROIWithPerspectivePoints(video_path)
