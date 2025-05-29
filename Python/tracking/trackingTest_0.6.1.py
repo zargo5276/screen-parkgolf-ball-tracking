@@ -13,7 +13,11 @@ from tracker.utils import (
     get_direction_text,
     to_grayscale
 )
-from tracker.vision import detect_ball
+from tracker.vision import (
+    detect_ball_by_shape,
+    detect_ball,
+    get_hsv_range
+)
 
 def tracking():
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -38,10 +42,12 @@ def tracking():
     start_time = time.time()
     frame_counter = 0
     avg_fps = 0
+    hsv_range = None
+    use_shape_detect = True
 
     ready_duration_sec = 1.0
-    ready_tolerance = 5
-    shot_threshold = 200
+    ready_tolerance = 10
+    shot_threshold = 30
     frame_tolerance = int(fps * ready_duration_sec)
 
     recent_positions = deque(maxlen=frame_tolerance)
@@ -79,9 +85,11 @@ def tracking():
             start_time = time.time()
 
         gray = to_grayscale(warped)
-        blur = cv2.GaussianBlur(gray, (5, 5), 1.5)
-        
-        ball_center = detect_ball(blur)
+
+        if use_shape_detect:
+            ball_center = detect_ball_by_shape(gray)  # 처음엔 원형 탐지
+        else:
+            ball_center = detect_ball(warped, hsv_range)  # Ready 이후 색상 기반 탐지
 
         frame_end = time.perf_counter()
         frame_time = frame_end - frame_start
@@ -102,6 +110,10 @@ def tracking():
                     ready_center = avg_center
                     ready_frame = frame_count
                     logging.info(f"Ready 상태 진입: {ready_center} (Frame: {ready_frame})")
+
+                    # 💡 공의 HSV 색상 저장
+                    hsv_range = get_hsv_range(warped, ball_center)
+                    use_shape_detect = False  # 이제부터 색상 기반 탐지
 
                 elif state == "Ready":
                     distance = calc_distance(ball_center, ready_center)
