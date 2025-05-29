@@ -1,4 +1,14 @@
+import numpy as np
 import math
+
+def to_grayscale(image):
+    """
+    기존 OpenCV 모듈의 GrayScale 수식식
+    Gray = 0.299 * R + 0.587 * G + 0.114 * B
+    """
+    b, g, r = image[:, :, 0], image[:, :, 1], image[:, :, 2]
+    gray = 0.114 * b + 0.587 * g + 0.299 * r
+    return gray.astype(np.uint8)
 
 def calc_distance(p1, p2):
     return math.hypot(p2[0] - p1[0], p2[1] - p1[1])

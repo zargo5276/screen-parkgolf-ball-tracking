@@ -10,7 +10,8 @@ from tracker.utils import (
     calc_distance,
     get_average_center,
     calc_angle_deg,
-    get_direction_text
+    get_direction_text,
+    to_grayscale
 )
 from tracker.vision import detect_ball
 
@@ -77,7 +78,7 @@ def tracking():
             frame_counter = 0
             start_time = time.time()
 
-        gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
+        gray = to_grayscale(warped)
         blur = cv2.GaussianBlur(gray, (5, 5), 1.5)
         
         ball_center = detect_ball(blur)
