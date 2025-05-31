@@ -3,18 +3,18 @@ import numpy as np
 
 def detect_ball_by_shape(gray_img):
     # Blur 적용 (권장)
-    blur = cv2.GaussianBlur(gray_img, (5, 5), 1.5)
+    blur = cv2.GaussianBlur(gray_img, (7, 7), 2.0)
 
     # HoughCircles 적용
     circles = cv2.HoughCircles(
         blur,
         cv2.HOUGH_GRADIENT,
-        dp=1.2,            # 누적기 해상도 (1.2~1.5 권장)
-        minDist=30,        # 원 간 최소 거리
-        param1=100,        # Canny 상한값
-        param2=15,         # 누적기 임계값 (작을수록 민감)
-        minRadius=8,       # 최소 반지름
-        maxRadius=40       # 최대 반지름
+        dp=1.0,            # 누적기 해상도 (1.2~1.5 권장)
+        minDist=40,        # 원 간 최소 거리
+        param1=80,        # Canny 상한값
+        param2=18,         # 누적기 임계값 (작을수록 민감)
+        minRadius=10,       # 최소 반지름
+        maxRadius=35       # 최대 반지름
     )
 
     if circles is not None:

@@ -24,7 +24,7 @@ def tracking():
     roi, perspective_matrix = load_roi_and_perspective(base_dir)
     camera_matrix, dist_coeffs = load_calibration(base_dir)
 
-    video_path = os.path.join(base_dir, 'testvideo', 'test3.mp4')
+    video_path = os.path.join(base_dir, 'testvideo', '90.mp4') # 90, 91, 92번 영상으로 비교 테스트 실시
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         logging.error(f"[ERROR] 비디오 열기 실패: {video_path}")
@@ -126,20 +126,8 @@ def tracking():
             not_found_count += 1
             logging.info(f"[Frame {frame_count}] 공 미탐지, 프레임 처리 시간: {frame_time:.4f} sec")
             if state == "Shot" and not_found_count >= 3:
+                state = "Shot2"
                 logging.info("Shot2 상태 진입")
-                if ready_center and shot_center:
-                    distance_px = calc_distance(ready_center, shot_center)
-                    frame_diff = shot_frame - ready_frame
-                    time_sec = frame_diff / fps if fps > 0 else 0
-                    speed = distance_px / time_sec if time_sec > 0 else 0
-                    angle = calc_angle_deg(ready_center, shot_center)
-                    direction = get_direction_text(angle)
-
-                    result_log.append(f"\n[Final Result]")
-                    result_log.append(f"Ready Frame: {ready_frame}, Pos: {ready_center}")
-                    result_log.append(f"Shot  Frame: {shot_frame}, Pos: {shot_center}")
-                    result_log.append(f"Speed: {speed:.2f} pixels/sec")
-                    result_log.append(f"Direction: {direction} ({angle:.2f}°)")
 
         display = warped.copy()
         if ball_center is not None:
@@ -188,16 +176,32 @@ def tracking():
         if key == 27 or cv2.getWindowProperty("Ball Tracking with Info", cv2.WND_PROP_VISIBLE) < 1:
             break
 
-    if result_log:
+    if state == "Shot2" and ready_center and shot_center:
+        distance_px = calc_distance(ready_center, shot_center)
+        frame_diff = shot_frame - ready_frame
+        time_sec = frame_diff / fps if fps > 0 else 0
+        speed = distance_px / time_sec if time_sec > 0 else 0
+        angle = calc_angle_deg(ready_center, shot_center)
+        direction = get_direction_text(angle)
+
+        result_log.append(f"\n[Final Result]")
+        result_log.append(f"Ready Frame: {ready_frame}, Pos: {ready_center}")
+        result_log.append(f"Shot  Frame: {shot_frame}, Pos: {shot_center}")
+        result_log.append(f"Speed: {speed:.2f} pixels/sec")
+        result_log.append(f"Direction: {direction} ({angle:.2f}°)")
+
+        avg_perf = sum(performance_times) / len(performance_times)
+        result_log.append(f"Average performance: {avg_perf:.4f} sec")
+        result_log.append(f"=== Program ended at {time.strftime('%Y-%m-%d %H:%M:%S')} ===")
+
+        # 마지막에 한 번에 출력
         for line in result_log:
             logging.info(line)
-    if performance_times:
-        avg_perf = sum(performance_times) / len(performance_times)
-        logging.info(f"Average performance: {avg_perf:.4f} sec")
 
-    logging.info(f"=== Program ended at {time.strftime('%Y-%m-%d %H:%M:%S')} ===")
+
     cap.release()
     cv2.destroyAllWindows()
+
 
 if __name__ == "__main__":
     tracking()
