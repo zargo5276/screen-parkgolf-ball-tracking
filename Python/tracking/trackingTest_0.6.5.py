@@ -24,21 +24,12 @@ def tracking():
     roi, perspective_matrix = load_roi_and_perspective(base_dir)
     camera_matrix, dist_coeffs = load_calibration(base_dir)
 
-    video_path = os.path.join(base_dir, 'testvideo', '90.mp4')
-    cap = cv2.VideoCapture(video_path)
-    if not cap.isOpened():
-        logging.error(f"[ERROR] 비디오 열기 실패: {video_path}")
-        return
+    # 라이브 카메라 사용 설정 (카메라 인덱스 1)
+    cap = cv2.VideoCapture(1)
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
 
-    log_dir = os.path.join(base_dir, 'log')
-    log_file = os.path.join(log_dir, 'result.txt')
-    os.makedirs(log_dir, exist_ok=True)
-
-    logging.basicConfig(filename=log_file, level=logging.INFO,
-                        format='%(message)s', encoding='utf-8')
-    logging.info(f"\n\n=== Program started at {time.strftime('%Y-%m-%d %H:%M:%S')} ===")
-
-    fps = 120
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30
     start_time = time.time()
     frame_counter = 0
     avg_fps = 0
@@ -61,6 +52,18 @@ def tracking():
     ball_center = None
     not_found_count = 0
     performance_times = []
+
+    log_dir = os.path.join(base_dir, 'log')
+    log_file = os.path.join(log_dir, 'result.txt')
+    os.makedirs(log_dir, exist_ok=True)
+
+    logging.basicConfig(filename=log_file, level=logging.INFO,
+                        format='%(message)s', encoding='utf-8')
+    logging.info(f"\n\n=== Program started at {time.strftime('%Y-%m-%d %H:%M:%S')} ===")
+
+    result_speed = None
+    result_direction = None
+    ball_state = None
 
     while True:
         frame_start = time.perf_counter()
@@ -105,6 +108,7 @@ def tracking():
                     logging.info(f"Ready 상태 진입: {ready_center} (Frame: {ready_frame})")
                     hsv_range = get_hsv_range(warped, ball_center)
                     use_shape_detect = False
+                    ball_state = 0
 
                 elif state == "Ready":
                     distance = calc_distance(ball_center, ready_center)
@@ -112,6 +116,7 @@ def tracking():
                         state = "Shot"
                         shot_frame = frame_count
                         logging.info(f"Shot 상태 진입: {ball_center} (Frame: {shot_frame})")
+                        ball_state = 1
         else:
             not_found_count += 1
             if state == "Shot" and not_found_count >= 3:
@@ -120,28 +125,26 @@ def tracking():
                     shot_center = recent_positions[-1]
                 logging.info(f"Shot2 상태 진입: {shot_center} (Frame: {shot_frame})")
 
-        key = cv2.waitKey(1)
-        if key == 27:
+        if state == "Shot2" and ready_center and shot_center:
+            distance_px = calc_distance(ready_center, shot_center)
+            frame_diff = shot_frame - ready_frame
+            time_sec = frame_diff / fps if fps > 0 else 0
+            speed = distance_px / time_sec if time_sec > 0 else 0
+            angle = calc_angle_deg(ready_center, shot_center)
+            direction = get_direction_text(angle)
+            avg_perf = sum(performance_times) / len(performance_times)
+
+            result_speed = speed
+            result_direction = direction
+            logging.info(f"Average performance: {avg_perf:.4f} sec")
+            logging.info(f"Average FPS: {avg_fps:.2f}")
             break
-
-    if state == "Shot2" and ready_center and shot_center:
-        distance_px = calc_distance(ready_center, shot_center)
-        frame_diff = shot_frame - ready_frame
-        time_sec = frame_diff / fps if fps > 0 else 0
-        speed = distance_px / time_sec if time_sec > 0 else 0
-        angle = calc_angle_deg(ready_center, shot_center)
-        direction = get_direction_text(angle)
-        avg_perf = sum(performance_times) / len(performance_times)
-
-        print(f"Speed: {speed:.2f} pixels/sec")
-        print(f"Direction: {direction} ({angle:.2f}°)")
-        logging.info(f"Average performance: {avg_perf:.4f} sec")
-        logging.info(f"Average FPS: {avg_fps:.2f}")
-        print(f"Average performance: {avg_perf:.4f} sec")
-        print(f"Average FPS: {avg_fps:.2f}")
 
     cap.release()
     cv2.destroyAllWindows()
 
+    return result_speed, result_direction, ball_state
+
 if __name__ == "__main__":
-    tracking()
+    speed, direction, ball_state = tracking()
+    # 추후 필요한 경우 이 값을 외부에서 사용 가능
