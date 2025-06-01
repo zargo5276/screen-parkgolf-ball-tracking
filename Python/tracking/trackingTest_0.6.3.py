@@ -157,7 +157,7 @@ def tracking():
         cv2.imwrite(save_path, display)
 
         # 오른쪽 패널에 텍스트 정보 출력
-        panel_width = 300
+        panel_width = 350
         panel = np.ones((display.shape[0], panel_width, 3), dtype=np.uint8) * 255
         cv2.putText(panel, "Result", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 0), 2)
         cv2.putText(panel, f"Status: {state}", (10, 70), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1)
@@ -173,7 +173,7 @@ def tracking():
             speed = distance_px / time_sec if time_sec > 0 else 0
             angle = calc_angle_deg(ready_center, shot_center)
             direction = get_direction_text(angle)
-            cv2.putText(panel, f"Speed     : {speed:.2f}", (10, 220), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1)
+            cv2.putText(panel, f"Speed : {speed:.2f} px/secs", (10, 220), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1)
             cv2.putText(panel, f"Direction : {direction}", (10, 260), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1)
 
         combined = np.hstack((display, panel))

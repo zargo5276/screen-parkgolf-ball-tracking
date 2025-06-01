@@ -12,14 +12,14 @@ from tracker.utils import (
     calc_angle_deg,
     get_direction_text
 )
-from tracker.vision import detect_ball
+from tracker.vision import detect_ball_for13
 
 def tracking():
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     roi, perspective_matrix = load_roi_and_perspective(base_dir)
     camera_matrix, dist_coeffs = load_calibration(base_dir)
 
-    video_path = os.path.join(base_dir, 'testvideo', 'test3.mp4')
+    video_path = os.path.join(base_dir, 'testvideo', '90.mp4')
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         logging.error(f"[ERROR] 비디오 열기 실패: {video_path}")
@@ -80,7 +80,7 @@ def tracking():
         gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
         blur = cv2.GaussianBlur(gray, (5, 5), 1.5)
         
-        ball_center = detect_ball(blur)
+        ball_center = detect_ball_for13(blur)
 
         frame_end = time.perf_counter()
         frame_time = frame_end - frame_start

@@ -1,30 +1,26 @@
 import cv2
 import numpy as np
 
+# 원형 기반 공 탐지 함수
 def detect_ball_by_shape(gray_img):
-    # Blur 적용 (권장)
-    blur = cv2.GaussianBlur(gray_img, (7, 7), 2.0)
-
-    # HoughCircles 적용
+    blur = cv2.GaussianBlur(gray_img, (5, 5), 1.5)
     circles = cv2.HoughCircles(
         blur,
         cv2.HOUGH_GRADIENT,
-        dp=1.0,            # 누적기 해상도 (1.2~1.5 권장)
-        minDist=40,        # 원 간 최소 거리
-        param1=80,        # Canny 상한값
-        param2=18,         # 누적기 임계값 (작을수록 민감)
-        minRadius=10,       # 최소 반지름
-        maxRadius=35       # 최대 반지름
+        dp=1.2,
+        minDist=30,
+        param1=100,
+        param2=15,
+        minRadius=8,
+        maxRadius=40
     )
-
     if circles is not None:
         circles = np.uint16(np.around(circles))
         x, y, _ = circles[0][0]
         return (int(x), int(y))
-
     return None
 
-
+# HSV 범위 추출 함수
 def get_hsv_range(bgr_img, center, size=10):
     hsv_img = cv2.cvtColor(bgr_img, cv2.COLOR_BGR2HSV)
     x, y = center
@@ -36,18 +32,11 @@ def get_hsv_range(bgr_img, center, size=10):
 
     roi = hsv_img[y1:y2, x1:x2]
     h_vals, s_vals, v_vals = cv2.split(roi)
-
-    # 평균값 계산
     h_avg = np.mean(h_vals)
     s_avg = np.mean(s_vals)
     v_avg = np.mean(v_vals)
 
-    # ✅ 여유 범위 margin 설정
-    h_margin = 10
-    s_margin = 60
-    v_margin = 60
-
-    # 범위 계산
+    h_margin, s_margin, v_margin = 10, 60, 60
     h_min = max(h_avg - h_margin, 0)
     h_max = min(h_avg + h_margin, 180)
     s_min = max(s_avg - s_margin, 0)
@@ -59,23 +48,17 @@ def get_hsv_range(bgr_img, center, size=10):
     upper = np.array([h_max, s_max, v_max], dtype=np.uint8)
     return lower, upper
 
+# 색상 기반 공 탐지 함수
 def detect_ball(bgr_img, hsv_range=None):
     hsv = cv2.cvtColor(bgr_img, cv2.COLOR_BGR2HSV)
-
     if hsv_range is None:
         return None
-    else:
-        lower, upper = hsv_range
-        mask = cv2.inRange(hsv, lower, upper)
-
+    lower, upper = hsv_range
+    mask = cv2.inRange(hsv, lower, upper)
     kernel = np.ones((3, 3), np.uint8)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel, iterations=2)
 
-    # [DEBUG] 마스크 확인
-    cv2.imshow("HSV Mask", mask)
-
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-
     best_center = None
     best_score = 0.0
     max_radius = 35
@@ -85,16 +68,12 @@ def detect_ball(bgr_img, hsv_range=None):
         area = cv2.contourArea(contour)
         if area < 50:
             continue
-
         (x, y), radius = cv2.minEnclosingCircle(contour)
         if not (min_radius <= radius <= max_radius):
             continue
-
         circle_area = np.pi * (radius ** 2)
         circularity = area / circle_area if circle_area > 0 else 0
-
         if circularity > 0.6 and circularity > best_score:
             best_score = circularity
             best_center = (int(x), int(y))
-
     return best_center
