@@ -1,0 +1,4 @@
+LIBRARY "BallTrackingDLL"
+EXPORTS
+    TrackingReady
+    TrackingShot
