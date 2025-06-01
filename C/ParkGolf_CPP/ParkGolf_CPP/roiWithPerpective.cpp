@@ -1,4 +1,5 @@
-﻿#include "pch.h"
+﻿// roiWithPerspective.cpp
+#include "pch.h"
 #include "roiWithPerspective.hpp"
 
 #include <opencv2/opencv.hpp>
@@ -38,7 +39,8 @@ namespace {
     }
 }
 
-int runRoiSelector(const std::string& calibDir, const std::string& savePath) {
+extern "C" EXPORT_API
+int RunROIMode(const char* calibDir, const char* savePath) {
     cv::VideoCapture cap(0);
     if (!cap.isOpened()) {
         std::cerr << "⚠️ 카메라 열기 실패\n";
@@ -91,7 +93,7 @@ int runRoiSelector(const std::string& calibDir, const std::string& savePath) {
             }
             out.close();
             saved = true;
-            std::cout << "✅ ROI 저장 완료: " << savePath << "\n";
+            std::cout << "✅ ROI 저장 완료\n";
         }
 
         if (saved && !matrix.empty()) {

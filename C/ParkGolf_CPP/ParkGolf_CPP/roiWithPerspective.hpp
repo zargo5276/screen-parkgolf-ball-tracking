@@ -1,5 +1,13 @@
 #include "pch.h"
-#pragma once
-#include <string>
 
-int runRoiSelector(const std::string& calibDir, const std::string& savePath);
+#pragma once
+
+#ifdef _WIN32
+#define EXPORT_API __declspec(dllexport)
+#else
+#define EXPORT_API
+#endif
+
+extern "C" {
+    EXPORT_API int RunROIMode(const char* calibDir, const char* savePath);
+}

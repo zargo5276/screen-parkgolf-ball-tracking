@@ -2,3 +2,4 @@ LIBRARY "BallTrackingDLL"
 EXPORTS
     TrackingReady
     TrackingShot
+    RunROIMode
