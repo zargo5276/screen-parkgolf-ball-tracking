@@ -90,6 +90,8 @@ OpenCV_TP/OpenCV_CPP/OpenCV_CPP/capture/
 # 기타
 # =========================
 TestCase/
+C/
+py2c/
 C/OpenCV_CPP/
 C/opencv/
 C/ParkGolf_CPP/.vs/

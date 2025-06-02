@@ -2,213 +2,151 @@ import cv2
 import numpy as np
 import os
 import logging
-import math
+import time
+from collections import deque
 
-### 전역 변수 및 로그 설정
-# 프로젝트 루트 경로 및 로그 파일 위치 설정
-base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-log_file = os.path.join(base_dir, 'log', 'debug.log')
+from tracker.calibration import load_calibration, load_roi_and_perspective
+from tracker.utils import (
+    calc_distance,
+    get_average_center,
+    calc_angle_deg,
+    get_direction_text,
+    to_grayscale,
+    load_camera_settings
+)
+from tracker.vision import (
+    detect_ball_by_shape,
+    detect_ball,
+    get_hsv_range
+)
 
-# 에러 로그만 기록 (디버깅용)
-logging.basicConfig(filename=log_file, level=logging.WARNING,
-                    format='%(asctime)s - %(levelname)s - %(filename)s - %(message)s')
+def tracking():
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    roi, perspective_matrix = load_roi_and_perspective(base_dir)
+    camera_matrix, dist_coeffs = load_calibration(base_dir)
 
-### 카메라 번호 불러오기
-# 텍스트 파일로부터 카메라 번호를 불러오는 함수
-def get_camera_number():
-    cam_config_path = os.path.join(base_dir, 'camSetting', 'connectedCam.txt')
-    try:
-        with open(cam_config_path, 'r') as f:
-            num = int(f.readline().strip())
-            return num
-    except Exception as e:
-        logging.error(f"[ERROR] 카메라 번호 읽기 실패: {e}")
-        exit()
+    # ✅ 연결된 카메라 번호와 해상도 불러오기
+    cam_index, width, height = load_camera_settings()
+    cap = cv2.VideoCapture(cam_index)
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
 
-### 캘리브레이션 값 불러오기
-def load_calibration():
-    calib_path = os.path.join(base_dir, 'camSetResult')
-    try:
-        mtx = np.load(os.path.join(calib_path, 'camera_matrix.npy'))
-        dist = np.load(os.path.join(calib_path, 'dist_coeffs.npy'))
-        return mtx, dist
-    except Exception as e:
-        logging.error(f"[ERROR] 캘리브레이션 파일 불러오기 실패: {e}")
-        exit()
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    start_time = time.time()
+    frame_counter = 0
+    avg_fps = 0
+    hsv_range = None
+    use_shape_detect = True
 
-### ROI 및 투시변환 행렬 불러오기
-# 저장된 4개 좌표값을 이용해 ROI 영역 설정 및 투시변환 행렬 계산
-def load_roi_and_perspective():
-    roi_file = os.path.join(base_dir, 'camSetResult', 'roiWithPerspective.txt')
-    if not os.path.exists(roi_file):
-        logging.error(f"[ERROR] ROI 설정 파일이 존재하지 않습니다: {roi_file}")
-        exit()
+    ready_duration_sec = 1.0
+    ready_tolerance = 10
+    shot_threshold = 30
+    frame_tolerance = int(fps * ready_duration_sec)
 
-    try:
-        with open(roi_file, 'r') as f:
-            lines = f.readlines()
-            if len(lines) != 4:
-                logging.error("[ERROR] ROI 설정 파일에 좌표가 4개 존재하지 않습니다.")
-                exit()
+    recent_positions = deque(maxlen=frame_tolerance)
+    state = "None"
+    ready_center = None
+    shot_center = None
+    frame_count = 0
+    ready_frame = 0
+    shot_frame = 0
+    result_log = []
+    ball_center = None
+    not_found_count = 0
+    performance_times = []
 
-            points = [tuple(map(int, line.strip().split())) for line in lines]
+    log_dir = os.path.join(base_dir, 'log')
+    log_file = os.path.join(log_dir, 'result.txt')
+    os.makedirs(log_dir, exist_ok=True)
 
-        # ROI 좌표 계산 (사각형 영역)
-        x_min = min(p[0] for p in points)
-        y_min = min(p[1] for p in points)
-        x_max = max(p[0] for p in points)
-        y_max = max(p[1] for p in points)
-        roi = (x_min, y_min, x_max - x_min, y_max - y_min)
+    logging.basicConfig(filename=log_file, level=logging.INFO,
+                        format='%(message)s', encoding='utf-8')
+    logging.info(f"\n\n=== Program started at {time.strftime('%Y-%m-%d %H:%M:%S')} ===")
 
-        # 투시변환 행렬 계산
-        src_pts = np.float32(points)
-        dst_pts = np.float32([
-            [0, 0],
-            [roi[2], 0],
-            [0, roi[3]],
-            [roi[2], roi[3]]
-        ])
-        matrix = cv2.getPerspectiveTransform(src_pts, dst_pts)
-        return roi, matrix
-
-    except Exception as e:
-        logging.error(f"[ERROR] ROI 및 투시변환 불러오기 실패: {e}")
-        exit()
-
-### 공 탐지 함수
-# 이진화된 이미지에서 원형 객체를 찾아 공 후보를 판별
-def detect_ball(frame):
-    contours, _ = cv2.findContours(frame, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    min_circularity = 0.7  # 원형 정도 기준
-    min_radius = 5         # 최소 반지름
-    max_radius = 100       # 최대 반지름
-
-    best_center = None
-
-    for contour in contours:
-        ((x, y), radius) = cv2.minEnclosingCircle(contour)
-        if radius < min_radius or radius > max_radius:
-            continue
-        area = cv2.contourArea(contour)
-        perimeter = cv2.arcLength(contour, True)
-        if perimeter == 0:
-            continue
-        circularity = 4 * math.pi * area / (perimeter * perimeter)
-        if circularity > min_circularity:
-            best_center = (int(x), int(y))
-
-    return best_center  # 공 중심 좌표 반환
-
-### 메인 트래킹 루프
-# 1. 카메라 영상에서 공의 위치를 프레임별로 추적
-# 2. Ready, Shot1, Shot2 상태 판단
-# 3. 이동 거리 및 방향 계산
-def tracking_main():
-    roi, perspective_matrix = load_roi_and_perspective()
-    camera_matrix, dist_coeffs = load_calibration()
-    camNum = get_camera_number()
-    cap = cv2.VideoCapture(camNum)
-
-    if not cap.isOpened():
-        logging.error("[ERROR] 카메라를 열 수 없습니다.")
-        exit()
-
-    # 상태 추적용 변수
-    last_pos = None
-    stop_counter = 0
-    ready_state = False
-    ready_point = None
-    shot1_point = None
-    shot2_point = None
-    not_found_counter = 0
+    result_speed = None
+    result_direction = None
+    ball_state = None
 
     while True:
+        frame_start = time.perf_counter()
         ret, frame = cap.read()
         if not ret:
-            logging.error("[ERROR] 프레임을 읽을 수 없습니다.")
             break
 
-        # 캘리브레이션 보정
         undistorted = cv2.undistort(frame, camera_matrix, dist_coeffs)
-
-        # ROI 및 투시변환 적용
         warped = cv2.warpPerspective(undistorted, perspective_matrix, (roi[2], roi[3]))
+        frame_count += 1
 
-        resized = cv2.resize(warped, None, fx=0.5, fy=0.5)
-        cv2.imshow("Tracking View", resized)
+        frame_counter += 1
+        elapsed = time.time() - start_time
+        if elapsed >= 1.0:
+            avg_fps = frame_counter / elapsed
+            frame_counter = 0
+            start_time = time.time()
 
-        # 그레이 변환, 블러, 이진화
-        gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
-        blur = cv2.GaussianBlur(gray, (7, 7), 0)
-        _, thresh = cv2.threshold(blur, 50, 255, cv2.THRESH_BINARY)
+        gray = to_grayscale(warped)
 
-        # 공 탐지
-        ball_center = detect_ball(thresh)
+        if use_shape_detect:
+            ball_center = detect_ball_by_shape(gray)
+        else:
+            ball_center = detect_ball(warped, hsv_range)
+
+        frame_end = time.perf_counter()
+        frame_time = frame_end - frame_start
+        performance_times.append(frame_time)
 
         if ball_center is not None:
-            not_found_counter = 0
+            recent_positions.append(ball_center)
 
-            # 이동 거리 계산
-            if last_pos is not None:
-                dx = ball_center[0] - last_pos[0]
-                dy = ball_center[1] - last_pos[1]
-                dist = math.hypot(dx, dy)
+            if len(recent_positions) == frame_tolerance:
+                avg_center = get_average_center(recent_positions)
+                deviations = [calc_distance(p, avg_center) for p in recent_positions]
+                avg_deviation = sum(deviations) / len(deviations)
 
-                # 일정 거리 미만이면 정지 상태로 판단
-                if dist < 5:
-                    stop_counter += 1
-                else:
-                    stop_counter = 0
-                    ready_state = False
-            else:
-                stop_counter += 1
+                if state == "None" and avg_deviation < ready_tolerance:
+                    state = "Ready"
+                    ready_center = avg_center
+                    ready_frame = frame_count
+                    logging.info(f"Ready 상태 진입: {ready_center} (Frame: {ready_frame})")
+                    hsv_range = get_hsv_range(warped, ball_center)
+                    use_shape_detect = False
+                    ball_state = 0
 
-            last_pos = ball_center
-
-            # 일정 시간 이상 정지 → Ready 상태로 전환
-            if stop_counter >= 15 and not ready_state:
-                print("Ready")
-                ready_state = True
-                ready_point = ball_center
-
-            # Ready 이후 다시 움직이면 Shot1 상태로 전환
-            elif ready_state and shot1_point is None and stop_counter < 3:
-                print("Shot1")
-                shot1_point = ball_center
-
-            elif ready_state and shot1_point is not None:
-                not_found_counter = 0  # 계속 추적
-
+                elif state == "Ready":
+                    distance = calc_distance(ball_center, ready_center)
+                    if distance > shot_threshold:
+                        state = "Shot"
+                        shot_frame = frame_count
+                        logging.info(f"Shot 상태 진입: {ball_center} (Frame: {shot_frame})")
+                        ball_state = 1
         else:
-            not_found_counter += 1
+            not_found_count += 1
+            if state == "Shot" and not_found_count >= 3:
+                state = "Shot2"
+                if recent_positions:
+                    shot_center = recent_positions[-1]
+                logging.info(f"Shot2 상태 진입: {shot_center} (Frame: {shot_frame})")
 
-            # 일정 시간 이상 공이 안 보이면 Shot2 상태
-            if shot1_point is not None and not_found_counter >= 3:
-                print("Shot2")
-                shot2_point = last_pos
+        if state == "Shot2" and ready_center and shot_center:
+            distance_px = calc_distance(ready_center, shot_center)
+            frame_diff = shot_frame - ready_frame
+            time_sec = frame_diff / fps if fps > 0 else 0
+            speed = distance_px / time_sec if time_sec > 0 else 0
+            angle = calc_angle_deg(ready_center, shot_center)
+            direction = get_direction_text(angle)
+            avg_perf = sum(performance_times) / len(performance_times)
 
-                # Ready → Shot2 거리 및 방향 계산
-                if ready_point and shot2_point:
-                    dx = shot2_point[0] - ready_point[0]
-                    dy = shot2_point[1] - ready_point[1]
-                    dist = math.hypot(dx, dy)
-                    direction = (dx, dy)
-
-                    # 결과 출력
-                    print(f"Result: Distance={dist:.2f}, Direction={direction}")
-
-                break  # 추적 종료
-
-        # ESC 키 입력 시 종료
-        key = cv2.waitKey(1) & 0xFF
-        if key == 27:
+            result_speed = speed
+            result_direction = direction
+            logging.info(f"Average performance: {avg_perf:.4f} sec")
+            logging.info(f"Average FPS: {avg_fps:.2f}")
             break
 
-    # 자원 해제
     cap.release()
     cv2.destroyAllWindows()
 
-### 실행 시작점
-# 프로그램이 직접 실행될 경우 트래킹 루프 시작
+    return result_speed, result_direction, ball_state
+
 if __name__ == "__main__":
-    tracking_main()
+    speed, direction, ball_state = tracking()
+    # 추후 필요한 경우 이 값을 외부에서 사용 가능

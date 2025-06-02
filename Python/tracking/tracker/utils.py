@@ -1,11 +1,26 @@
 import numpy as np
 import math
+import os
+
+# 카메라 번호와 해상도 불러오기 함수
+def load_camera_settings():
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    settings_path = os.path.join(base_dir, 'camSetting', 'connectedCam.txt')
+    try:
+        with open(settings_path, 'r') as f:
+            lines = f.readlines()
+            if len(lines) < 3:
+                raise ValueError("connectedCam.txt에 필요한 정보가 부족합니다.")
+            cam_index = int(lines[0].strip())
+            width = int(lines[1].strip())
+            height = int(lines[2].strip())
+            return cam_index, width, height
+    except Exception as e:
+        print(f"[ERROR] 카메라 설정 파일 읽기 실패: {e}")
+        return 0, 1920, 1080  # 기본값 반환
+
 
 def to_grayscale(image):
-    """
-    기존 OpenCV 모듈의 GrayScale 수식식
-    Gray = 0.299 * R + 0.587 * G + 0.114 * B
-    """
     b, g, r = image[:, :, 0], image[:, :, 1], image[:, :, 2]
     gray = 0.114 * b + 0.587 * g + 0.299 * r
     return gray.astype(np.uint8)
