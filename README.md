@@ -1,14 +1,43 @@
 # 스크린 파크골프 공 추적 (OpenCV)
 
-카메라 한 대로 파크골프 공을 따라가며 멈춤과 타격을 알아채고, 공의 속도와 방향을 계산하는 영상처리 프로그램입니다. 대학 캡스톤디자인(소프트웨어창의설계) 수업에서 4명이 한 팀으로 2025년 3월부터 6월까지 만들었고, 스크린 파크골프 업체와 함께한 산학 연계 과제였습니다.
-
-Python으로 추적 방법을 다듬은 뒤 같은 로직을 C++ DLL로 옮겼고, Unity로 만든 게임 화면이 그 DLL을 불러 결과를 보여 줍니다.
+카메라 한 대로 파크골프 공을 따라가며 멈춤과 타격을 알아채고, 공의 속도와 방향을 계산하는 영상처리 프로그램이다. Python으로 추적 방법을 다듬은 뒤 같은 로직을 C++ DLL로 옮겼고, Unity로 만든 게임 화면이 그 DLL을 불러 결과를 보여 준다.
 
 ![공 추적 화면](docs/images/tracking-screen.png)
 
-추적 화면입니다. 오른쪽 판에 공의 상태, 초당 처리 프레임, 정지 위치가 나옵니다.
+추적 화면. 오른쪽 판에 공의 상태, 초당 처리 프레임, 정지 위치가 나온다.
 
-## 공이 멈추고, 움직이고, 사라지는 순간을 상태로 나눠 속도를 잰다
+- **기간:** 2024.09 ~ 2025.06 (2024년 2학기 설계, 2025년 1학기 개발)
+- **인원:** 4명 (팀 급조)
+- **수업:** 대구가톨릭대학교 소프트웨어창의설계(캡스톤디자인), 스크린 파크골프 업체와 함께한 산학 연계 과제
+
+## 맡은 일 (zargo5276)
+
+팀장과 함께 메인 개발과 발표를 맡았다.
+
+**개발**
+- 카메라 보정: 체스보드 촬영 코드(`captureImages.py`), 렌즈 왜곡 보정값을 구하는 코드(`setCalibration.py`), 보정값을 불러오는 함수
+- 공 검출과 상태 판정
+  - 0.0.8판: 이진화와 윤곽선으로 공을 찾고 Ready, Shot을 판정(`trackingTest_0.0.8.py`)
+  - 0.0.10, 0.0.11판: 8방향 판정 함수와 Ready 판정 로직을 팀장과 함께 작성 (커밋은 팀장 계정)
+- HSV 색 필터링 실험(`test_hsv*.py`)
+- C++로 만든 첫 추적 시제품 (2025.03, 원형 검출, 궤적, 속도, 상태 판정. 저장소에는 없음)
+
+**시험과 성능 비교**
+- 시험 항목 정리, 영상별 추적 영역 설정
+- 0.0.13판 검증: 실행 오류를 찾고 매개변수를 바꿔 가며 Ready, Shot 검출 확인
+- 0.0.13판과 0.6.3판의 비교 방법, 탐지율 식, 비교 표 작성 (아래 [결과](#결과)의 바탕)
+- 0.6.3판의 로직을 0.0.13판에 옮겨 비교 실험
+
+**문서와 발표**
+- 논문 두 편 공동 작성
+  - 「OpenCV를 활용한 Tracking 라이브러리의 설계」 (2024.12, 최종본 작성)
+  - 「스크린 파크골프를 위한 OpenCV 기반 실시간 공 추적 시스템 구현」 (2025.06, 초안과 최종본 작성, 제목 변경)
+- 요구사항 분석서(외부 연동 부분), 상세설계명세서, 진행상황 보고서, 결과보고서, 멘토링 결과보고서 작성
+- 수업 발표 (2025.04 팀장과 함께, 2025.05)
+
+## 동작 방식
+
+공의 움직임을 세 상태로 나눠 판단한다.
 
 | 상태 | 넘어가는 조건 (0.6.3판 기본값) |
 |---|---|
@@ -16,20 +45,20 @@ Python으로 추적 방법을 다듬은 뒤 같은 로직을 C++ DLL로 옮겼�
 | Shot | Ready 위치에서 30px 넘게 벗어남 |
 | Shot2 | Shot 뒤 3프레임 연속으로 공이 보이지 않음 |
 
-Shot2가 되면 Ready 위치와 공이 마지막으로 보인 위치 사이의 거리, 두 순간의 프레임 차이로 속도(px/초)와 방향(각도와 `Forward`, `Forward-Left` 같은 다섯 방향 글)을 계산해 `Python/log/result.txt`에 남깁니다.
+Shot2가 되면 Ready 위치와 공이 마지막으로 보인 위치 사이의 거리, 두 순간의 프레임 차이로 속도(px/초)와 방향(각도와 `Forward`, `Forward-Left` 같은 다섯 방향)을 계산해 `Python/log/result.txt`에 남긴다.
 
-한 프레임은 이렇게 처리합니다.
+한 프레임의 처리 순서:
 
-1. 체스보드로 구한 카메라 보정값으로 렌즈 왜곡을 폅니다.
-2. 미리 찍어 둔 네 점으로 매트 부분만 잘라 위에서 본 모양으로 투시변환합니다.
-3. 처음에는 HoughCircles로 둥근 물체를 찾아 공으로 잡습니다.
-4. Ready가 되면 공 둘레의 HSV 색 범위를 재고, 그 뒤로는 그 색으로만 공을 찾습니다.
+1. 체스보드로 구한 카메라 보정값으로 렌즈 왜곡을 편다.
+2. 미리 찍어 둔 네 점으로 매트 부분만 잘라 위에서 본 모양으로 투시변환한다.
+3. 처음에는 HoughCircles로 둥근 물체를 찾아 공으로 잡는다.
+4. Ready가 되면 공 둘레의 HSV 색 범위를 재고, 그 뒤로는 그 색으로만 공을 찾는다.
 
 <img src="docs/images/flowchart-v0.6.3.png" alt="0.6.3판 순서도" width="420">
 
-## HSV 색 마스킹을 더한 0.6.3판은 시험 영상 40개에서 공이 아닌 물체를 공으로 잡지 않았다
+## 결과
 
-원형 검출만 쓰는 0.0.13판과 HSV 색 마스킹을 더한 0.6.3판을 직접 찍은 시험 영상 40개로 비교했습니다. 두 판의 카메라 보정과 투시변환은 같습니다.
+원형 검출만 쓰는 0.0.13판과 HSV 색 마스킹을 더한 0.6.3판을 직접 찍은 시험 영상 40개로 비교했다. 두 판의 카메라 보정과 투시변환은 같다. 0.6.3판은 40개 영상 모두에서 공이 아닌 물체를 공으로 잡지 않았다.
 
 | 지표 | 0.0.13 | 0.6.3 |
 |---|---|---|
@@ -37,33 +66,43 @@ Shot2가 되면 Ready 위치와 공이 마지막으로 보인 위치 사이의 �
 | 원형 객체 탐지율: 공을 찾은 프레임 비율 | 평균 95% 이상 | 평균 95% 이상, 0.0.13 대비 개선율 평균 -4.80% |
 | 프레임당 평균 처리 시간 | 기준 | 0.0.13 대비 향상률 평균 -2.02%, 조금 느려짐 |
 
-라켓이 공을 가리는 일부 영상에서는 0.0.13판이 라켓까지 공으로 잡아 탐지율이 높게 나왔고, 0.6.3판은 라켓을 공으로 잡지 않아 탐지율이 그보다 낮게 나왔습니다.
+라켓이 공을 가리는 일부 영상에서는 0.0.13판이 라켓까지 공으로 잡아 탐지율이 높게 나왔고, 0.6.3판은 라켓을 공으로 잡지 않아 탐지율이 그보다 낮게 나왔다.
 
 ![오탐지율 비교](docs/images/false-detection-rate.png)
 
 ![원형 객체 탐지율 비교](docs/images/detection-rate.png)
 
-출처: 팀 결과 논문(2025년 6월)의 시험 결과 장과 그래프. 이 저장소에는 논문 원문을 넣지 않았습니다.
+출처: 팀 논문 「스크린 파크골프를 위한 OpenCV 기반 실시간 공 추적 시스템 구현」(2025.06)의 시험 결과 장과 그래프
 
-## 직접 돌리려면 카메라 설정을 먼저 한다
+## 기술 스택
 
-Python 3, OpenCV, NumPy가 필요합니다. 이 저장소를 다시 만들 때 Python 3.9, OpenCV 4.11.0, NumPy 2.0.2에서 돌려 보았습니다.
+| 부분 | 기술 |
+|---|---|
+| 추적 | Python, OpenCV(카메라 보정, 투시변환, HoughCircles, HSV 마스킹), NumPy |
+| DLL | C++, OpenCV 4.11, Visual Studio(v143) |
+| 게임 화면 | Unity, C# |
+
+## 실행 방법
+
+Python 3.9, OpenCV 4.11.0, NumPy 2.0.2에서 동작한다.
 
 ```bash
 pip install -r requirements.txt
 ```
 
-OpenCV의 이미지 저장(`imwrite`)은 경로에 한글이 있거나 OneDrive와 연동된 폴더에서 동작하지 않은 적이 있습니다. 영문 경로에 내려받는 편이 안전합니다.
+OpenCV의 이미지 저장(`imwrite`)은 경로에 한글이 있거나 OneDrive와 연동된 폴더에서 동작하지 않을 수 있다. 영문 경로에 내려받는 편이 안전하다.
 
-1. **카메라 정하기:** `Python/camSetting/connectedCam.txt`에 카메라 번호, 가로 해상도, 세로 해상도를 한 줄에 하나씩 적습니다. 지금 값은 `0`, `1920`, `1080`입니다.
-2. **체스보드 찍기:** `python Python/camSetting/captureImages.py`를 실행하고 스페이스바로 찍습니다. ESC로 끝냅니다. 사진은 `Python/camSetting/calib_images/`에 쌓입니다.
-3. **카메라 보정:** `python Python/camSetting/setCalibration.py`를 실행합니다. 체스보드 안쪽 모서리는 가로 8개, 세로 6개가 기본값입니다. 결과는 `Python/camSetResult/camera_matrix.npy`와 `dist_coeffs.npy`에 저장됩니다.
-4. **추적 영역 정하기:** `python Python/camSetting/setRoiWithPerspectivePoints.py`를 실행하고 카메라 화면에서 매트의 네 꼭짓점을 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래 순서로 누릅니다. 네 번째 점을 누르면 `Python/camSetResult/roiWithPerspective.txt`에 저장되고, `r`을 누르면 다시 고릅니다. 저장소에 들어 있는 값은 팀이 쓰던 카메라 위치의 값이라 그대로 쓰면 공을 거의 찾지 못합니다.
+1. **카메라 정하기:** `Python/camSetting/connectedCam.txt`에 카메라 번호, 가로 해상도, 세로 해상도를 한 줄에 하나씩 적는다. 지금 값은 `0`, `1920`, `1080`이다.
+2. **체스보드 찍기:** `python Python/camSetting/captureImages.py`를 실행하고 스페이스바로 찍는다. ESC로 끝낸다. 사진은 `Python/camSetting/calib_images/`에 쌓인다.
+3. **카메라 보정:** `python Python/camSetting/setCalibration.py`. 체스보드 안쪽 모서리는 가로 8개, 세로 6개가 기본값이다. 결과는 `Python/camSetResult/camera_matrix.npy`와 `dist_coeffs.npy`에 저장된다.
+4. **추적 영역 정하기:** `python Python/camSetting/setRoiWithPerspectivePoints.py`를 실행하고 카메라 화면에서 매트의 네 꼭짓점을 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래 순서로 누른다. 네 번째 점을 누르면 `Python/camSetResult/roiWithPerspective.txt`에 저장되고, `r`을 누르면 다시 고른다. 저장소에 들어 있는 값은 팀이 쓰던 카메라 위치의 값이라, 카메라가 다르면 반드시 다시 정해야 한다.
 5. **추적:**
    - 카메라로: `python Python/tracking/tracking_camera.py`
    - 녹화한 영상으로: 영상을 `Python/testvideo/`에 넣고 `Python/tracking/trackingTest_0.6.3.py`의 `video_path`에서 파일 이름을 바꾼 뒤 `python Python/tracking/trackingTest_0.6.3.py`
 
-   ESC를 누르면 끝나고, 결과는 `Python/log/result.txt`에 남습니다.
+   ESC를 누르면 끝나고, 결과는 `Python/log/result.txt`에 남는다.
+
+C++ 프로젝트를 빌드하려면 환경 변수 `OPENCV_DIR`가 OpenCV 설치 폴더(`build` 폴더가 들어 있는 곳, 예: `C:\opencv`)를 가리켜야 한다.
 
 ## 폴더 구성
 
@@ -71,18 +110,19 @@ OpenCV의 이미지 저장(`imwrite`)은 경로에 한글이 있거나 OneDrive�
 |---|---|
 | `Python/camSetting/` | 카메라 번호, 체스보드 촬영, 카메라 보정, 추적 영역(ROI)과 투시변환 설정 |
 | `Python/camSetResult/` | 위 설정의 결과값(보정 행렬, 왜곡 계수, 네 점 좌표) |
-| `Python/tracking/` | 추적 프로그램. `trackingTest_*.py`는 판마다 남긴 영상 시험판이고, `tracking_camera.py`는 카메라 실시간판입니다 |
+| `Python/tracking/` | 추적 프로그램. `trackingTest_*.py`는 판마다 남긴 영상 시험판, `tracking_camera.py`는 카메라 실시간판 |
 | `Python/tracking/tracker/` | 공통 함수(보정값 읽기, 공 검출, 거리와 각도 계산) |
-| `C/ParkGolf_CPP/` | Python 로직을 옮긴 Windows DLL. Visual Studio 프로젝트(v143), OpenCV 4.11 |
+| `C/ParkGolf_CPP/` | Python 로직을 옮긴 Windows DLL |
 | `C/test/` | DLL을 불러 `RunROIMode`를 시험하는 콘솔 프로그램 |
 | `Unity/` | 게임 쪽 C# 스크립트(DLL 호출, 공 이동, 설정 화면, 미니맵) |
 | `npy2txt/` | 보정값 `.npy`를 C++에서 읽을 글 파일로 바꾸는 도구 |
 
-`tracking.py`는 속도, 방향, 상태를 돌려주는 함수형 판입니다. `tracking_ready.py`와 `tracking_shot.py`는 Ready 단계와 Shot 단계를 따로 부를 수 있게 나눈 판입니다.
+`tracking.py`는 속도, 방향, 상태를 돌려주는 함수형 판이다. `tracking_ready.py`와 `tracking_shot.py`는 Ready 단계와 Shot 단계를 따로 부를 수 있게 나눈 판이다.
 
-C++ 프로젝트를 빌드하려면 환경 변수 `OPENCV_DIR`가 OpenCV 설치 폴더(`build` 폴더가 들어 있는 곳, 예: `C:\opencv`)를 가리켜야 합니다. 이 저장소를 다시 만들 때 C++ 빌드는 해 보지 않았습니다.
+`Unity/BallTrackingInterop.cs`는 `C/ParkGolf_CPP`(2025-06-01 판)보다 뒤의 DLL 판을 부른다. 그 판의 함수 이름은 `tracking_ready`, `tracking_shot`이고(`C/ParkGolf_CPP`에서는 `TrackingReady`, `TrackingShot`), 그 판의 C++ 원본은 저장소에 없다.
 
-## 판 기록
+<details>
+<summary><b>판 기록</b></summary>
 
 | 판 | 처음 커밋한 날 | 바뀐 것 |
 |---|---|---|
@@ -99,29 +139,21 @@ C++ 프로젝트를 빌드하려면 환경 변수 `OPENCV_DIR`가 OpenCV 설치 
 | 0.7.1 | 2025-06-02 | RGB만으로 추적. 처리는 빨라졌지만 탐지율이 떨어져 쓰지 않음 |
 | 그 밖의 실험 | 2025-06-03 ~ 06-08 | `0.6.3Contour`, `0.6.3Last`, `0.6.3Show`, `0.6.3new`, `0.6.3newContour`, `0.0.8AddSet`. 마스크 기반 검출 실험 |
 
-## 팀과 맡은 일
+</details>
 
-4명이 함께 만들었고, 아래는 커밋 기록에 남은 일입니다. 커밋 기록이 없는 팀원이 한 명 더 있습니다.
+## 팀
 
-| GitHub | 커밋 기록에 남은 일 |
+| GitHub | 맡은 일 |
 |---|---|
-| [JaeMin-YU](https://github.com/JaeMin-YU) | Python 추적 코드 대부분(0.0.10판부터 0.7.1판까지), ROI와 투시변환 설정 통합, C++ DLL 전환 |
-| [zargo5276](https://github.com/zargo5276) | 카메라 보정 코드, 체스보드 촬영 코드, HSV 색 필터링 실험, 0.0.8판 |
-| [SIHEON1016](https://github.com/SIHEON1016) | Unity 스크립트(공 이동, 설정 화면, 미니맵) |
+| [JaeMin-YU](https://github.com/JaeMin-YU) | 팀장. 메인 개발(Python 추적 코드의 구조 정리와 모듈화, ROI와 투시변환 통합, HSV 색 마스킹), C++ DLL 전환 |
+| **[zargo5276](https://github.com/zargo5276)** | 메인 개발(카메라 보정, 공 검출과 상태 판정), 시험과 성능 비교, 논문과 문서, 발표 |
+| [SIHEON1016](https://github.com/SIHEON1016) | Unity 스크립트(공 이동, 설정 화면, 미니맵), 캡스톤 서류, 작품요약서와 순서도 |
+| (GitHub 계정 없음) | 시험 사례와 결과 기록 (2025년 1학기 합류) |
 
-## 이 저장소에 대해
+커밋은 대부분 팀장 계정으로 올라가 있어, 함께 작업한 코드도 팀장 계정의 커밋으로 남은 것이 있다.
 
-처음 쓰던 팀 저장소는 지금 열리지 않습니다. 이 저장소는 팀원 한 명의 PC에 남은 사본으로 다시 만들었고, 2025년 3월부터 6월까지의 커밋 기록을 그대로 이어 받았습니다. 다시 만들면서 바꾼 것은 이렇습니다.
-
-- 커밋 작성자의 이메일을 GitHub 계정의 공개용 주소로 바꾸었습니다.
-- 시험 영상, 캡처 이미지, 체스보드 사진, Unity 프로젝트 전체, 빌드 결과물을 기록에서 뺐습니다. Unity 프로젝트에는 에셋 스토어에서 받은 남의 에셋이 들어 있어, 팀이 쓴 스크립트만 `Unity/`에 두었습니다.
-- 산학 협력 업체가 제공한 자료는 넣지 않았습니다.
-- 마지막 커밋 세 개는 다시 만들 때 더한 것입니다. 원래 저장소에 올리지 않고 PC에만 있던 최신 작업, 2025-06-02 커밋에서 지워진 C++ 원본, 이 README와 정리 작업입니다.
-
-`Unity/BallTrackingInterop.cs`가 부르는 `tracking_ready`와 `tracking_shot`은 `C/ParkGolf_CPP`(2025-06-01 판)가 내보내는 `TrackingReady`, `TrackingShot`보다 뒤의 DLL 판에 있던 함수입니다. 그 판의 C++ 원본은 남아 있지 않습니다. `RunROIMode`는 양쪽 이름이 같습니다.
-
-이 과제는 과학기술정보통신부와 정보통신기획평가원의 SW중심대학지원사업(2019-0-01056) 지원을 받았습니다.
+이 과제는 과학기술정보통신부와 정보통신기획평가원의 SW중심대학지원사업(2019-0-01056) 지원을 받았다.
 
 ## 라이선스
 
-라이선스를 붙이지 않았습니다. 팀의 공동 저작물이므로 코드를 보는 것 말고 복제, 수정, 배포하려면 저작자의 허락이 필요합니다.
+라이선스를 붙이지 않았다. 팀의 공동 저작물이므로 코드를 보는 것 말고 복제, 수정, 배포하려면 저작자의 허락이 필요하다.
