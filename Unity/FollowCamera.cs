@@ -1,12 +1,11 @@
 ﻿using UnityEngine;
 
-// 공을 따라가며 깃발을 바라보는 카메라
 public class FollowCamera : MonoBehaviour
 {
     public Transform targetBall;       // 따라갈 공
     public Transform targetFlag;       // 바라볼 깃발
     public Vector3 offset = new Vector3(0, 5, -7); // 공 기준 카메라 위치 오프셋
-
+    public Transform target;
     void LateUpdate()
     {
         if (targetBall == null || targetFlag == null) return;
@@ -18,14 +17,20 @@ public class FollowCamera : MonoBehaviour
         transform.LookAt(targetFlag.position);
     }
 
-    public void SetTarget(Transform ball, Transform flag) // 추적할 대상 설정
+    public void SetTarget(Transform ball, Transform flag)
     {
         targetBall = ball;
         targetFlag = flag;
     }
 
-    public void SetOffset(Vector3 newOffset) // 오프셋 값 설정
+    public void SetOffset(Vector3 newOffset)
     {
         offset = newOffset;
     }
+
+    public void StopFollowing()
+    {
+        target = null;
+    }
+
 }

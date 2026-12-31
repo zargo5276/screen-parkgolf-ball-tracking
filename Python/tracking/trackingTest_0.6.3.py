@@ -25,7 +25,7 @@ def tracking():
     camera_matrix, dist_coeffs = load_calibration(base_dir)
 
     # 비디오 파일 열기
-    video_path = os.path.join(base_dir, 'testvideo', '90.mp4')
+    video_path = os.path.join(base_dir, 'testvideo', '12.mp4')
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():  # 비디오 열기에 실패했는지 확인
         logging.error(f"[ERROR] 비디오 열기 실패: {video_path}")

@@ -1,29 +1,72 @@
 ﻿using UnityEngine;
+using System.Collections;
 
-// 공이 깃발에 닿았는지 감지하는 트리거
 public class FlagTrigger : MonoBehaviour
 {
     public int holeNumber;
     private BallManager ballManager;
+    private bool triggered = false;
+    private Collider triggerCollider;
 
     void Start()
     {
         ballManager = FindObjectOfType<BallManager>();
+        triggerCollider = GetComponent<Collider>();
     }
 
-    void OnTriggerEnter(Collider other) //공이 트리거에 닿았는지 감지
+    void OnTriggerEnter(Collider other)
     {
         GameObject currentBall = ballManager.GetCurrentBall();
 
-        // currentBall이 null이거나 currentHole이 유효하지 않으면 리턴
-        if (currentBall == null || ballManager.GetCurrentHoleIndex() >= ballManager.balls.Length)
+        if (triggered || currentBall == null || ballManager.GetCurrentHoleIndex() >= ballManager.balls.Length)
             return;
 
         if (other.gameObject == currentBall)
         {
-            Debug.Log("공이 홀에 도착!");
-            ballManager.NextHole();
+            triggered = true;
+            Debug.Log("공이 홀 영역에 들어옴");
+            StartCoroutine(WaitForBallToStop(other.attachedRigidbody));
         }
     }
 
+    IEnumerator WaitForBallToStop(Rigidbody ballRb)
+    {
+        // 공이 멈출 때까지 기다림
+        while (ballRb.linearVelocity.magnitude > 0.05f)
+        {
+            yield return null;
+        }
+
+        // 공이 멈춘 후 위치가 Trigger 안에 있는지 확인
+        if (triggerCollider.bounds.Contains(ballRb.position))
+        {
+            Debug.Log("공이 트리거 안에서 멈춤 - Goal!");
+            StartCoroutine(HandleGoal());
+        }
+        else
+        {
+            Debug.Log("공이 트리거 밖에서 멈춤 - Goal 아님");
+            triggered = false; // 다시 Goal 판정 가능하게
+        }
+    }
+
+    IEnumerator HandleGoal()
+    {
+        UIManager.Instance?.ShowStateText("Goal!");
+
+        ballManager.followCamera?.StopFollowing();
+
+        Debug.Log("R 키를 누르면 다음 홀로 이동합니다.");
+        yield return StartCoroutine(WaitForRKey());
+
+        ballManager.NextHole();
+    }
+
+    IEnumerator WaitForRKey()
+    {
+        while (!Input.GetKeyDown(KeyCode.R))
+        {
+            yield return null;
+        }
+    }
 }

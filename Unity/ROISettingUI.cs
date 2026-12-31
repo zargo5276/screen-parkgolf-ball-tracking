@@ -16,28 +16,27 @@ public class ROISettingUI : MonoBehaviour
     public Image PerspectiveTransformBackground;
 
     [Header("Color Settings")]
-    public Color32 greenColor = new Color32(76, 175, 80, 255); // 설정됨(초록)
+    public Color32 greenColor = new Color32(76, 175, 80, 255);  // 설정됨(초록)
     public Color32 grayColor = new Color32(200, 200, 200, 255); // 설정 안됨(회색)
 
     private bool isROISet = false;
     private bool isPerspectiveTransformOn = false;
 
     private string roiFilePath;
+    public List<Vector2> roiPoints = new List<Vector2>(); // ROI 좌표 4개 저장
 
     private void Start()
     {
-        roiFilePath = Application.dataPath + "/RoiWithPerspective.txt";
+        // 수정된 경로: Assets/Plugins/x86_64/camSetResult/roiWithPerspective.txt
+        roiFilePath = Path.Combine(Application.dataPath, "Plugins/x86_64/camSetResult/roiWithPerspective.txt");
 
-        // ROI 설정 파일 로드
         bool success = TryLoadROIFromFile(roiFilePath);
         SetROIState(success);
 
-        // 버튼 클릭 이벤트 등록
         newSetButton.onClick.AddListener(OnClickNewSet);
-        PerspectiveTransformToggle.onClick.AddListener(TogglePerspectiveTransform);
+        PerspectiveTransformToggle.onClick.AddListener(OnClickPerspectiveTransform);
     }
 
-    // ROI 설정 상태를 UI에 반영
     private void SetROIState(bool isSet)
     {
         isROISet = isSet;
@@ -46,23 +45,23 @@ public class ROISettingUI : MonoBehaviour
         roiStatusImage.color = isSet ? greenColor : grayColor;
     }
 
-    // ROI 설정 파일을 읽고 상태 설정
     public bool TryLoadROIFromFile(string path)
     {
         if (!File.Exists(path))
         {
-            Debug.Log("ROI 설정 파일 없음: " + path);
+            Debug.LogWarning("ROI 설정 파일 없음: " + path);
             return false;
         }
 
         string[] lines = File.ReadAllLines(path);
         if (lines.Length != 4)
         {
-            Debug.LogWarning("ROI 좌표 4개가 아님");
+            Debug.LogWarning("ROI 좌표 라인 수 오류 (4개가 아님)");
             return false;
         }
 
-        List<Vector2> points = new List<Vector2>();
+        roiPoints.Clear();
+
         foreach (string line in lines)
         {
             string[] parts = line.Split(' ');
@@ -70,38 +69,69 @@ public class ROISettingUI : MonoBehaviour
                 float.TryParse(parts[0], out float x) &&
                 float.TryParse(parts[1], out float y))
             {
-                points.Add(new Vector2(x, y));
+                roiPoints.Add(new Vector2(x, y));
+            }
+            else
+            {
+                Debug.LogWarning("ROI 좌표 파싱 실패: " + line);
+                return false;
             }
         }
 
-        if (points.Count == 4)
+        if (roiPoints.Count == 4)
         {
-            // ROI 좌표가 유효하다고 판단
-            SetROIState(true);
+            Debug.Log("ROI 좌표 4개 로드 완료");
             return true;
         }
 
-        Debug.LogWarning("ROI 좌표 파싱 실패");
         return false;
     }
 
-    // New Set 버튼 클릭 시 ROI 상태 초기화 및 재시도
     private void OnClickNewSet()
     {
-        Debug.Log("New Set 클릭됨 → ROI 초기화 및 재설정");
-
+        Debug.Log("New Set 클릭됨 → ROI 초기화 및 재로드");
         SetROIState(false);
 
         bool reloaded = TryLoadROIFromFile(roiFilePath);
         SetROIState(reloaded);
     }
 
-    // 투시 변환 버튼 상태 토글
-    private void TogglePerspectiveTransform()
+    private void OnClickPerspectiveTransform()
     {
-        isPerspectiveTransformOn = !isPerspectiveTransformOn;
+        Debug.Log("PerspectiveTransform 버튼 클릭됨 - ROI DLL 실행");
 
-        PerspectiveTransformText.text = isPerspectiveTransformOn ? "ON" : "OFF";
-        PerspectiveTransformBackground.color = isPerspectiveTransformOn ? greenColor : grayColor;
+        // 수정된 경로
+        string calibPath = Path.Combine(Application.dataPath, "Plugins/x86_64/camSetResult"); // camera_matrix.txt, dist_coeffs.txt
+        string savePath = roiFilePath; // roiWithPerspective.txt 저장 경로
+
+        int result = ROIInterop.RunROIMode(calibPath, savePath);
+
+        if (result == 0)
+        {
+            isPerspectiveTransformOn = true;
+            PerspectiveTransformText.text = "ON";
+            PerspectiveTransformBackground.color = greenColor;
+            Debug.Log("✅ ROI 설정 성공 (DLL)");
+
+            bool success = TryLoadROIFromFile(roiFilePath);
+            SetROIState(success);
+        }
+        else
+        {
+            isPerspectiveTransformOn = false;
+            PerspectiveTransformText.text = "OFF";
+            PerspectiveTransformBackground.color = grayColor;
+            Debug.LogWarning("❌ ROI 설정 실패 (DLL)");
+        }
+    }
+
+    public List<Vector2> GetCurrentROI()
+    {
+        return roiPoints;
+    }
+
+    public bool IsPerspectiveTransformEnabled()
+    {
+        return isPerspectiveTransformOn;
     }
 }

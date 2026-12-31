@@ -1,12 +1,11 @@
 ﻿using UnityEngine;
 
-public enum GameState { Ready, Shot1, Shot2 }
+public enum GameState { None, Ready, Shot } // ← 초기값을 None으로 설정
 
-// 현재 상태 저장, UIManager에 전달
 public class GameStateManager : MonoBehaviour
 {
     public static GameStateManager Instance;
-    public GameState CurrentState { get; private set; } = GameState.Ready;
+    public GameState CurrentState { get; private set; } = GameState.None;
 
     private void Awake()
     {
@@ -14,7 +13,7 @@ public class GameStateManager : MonoBehaviour
         else Destroy(gameObject);
     }
 
-    public void SetState(GameState state) // 게임 상태 설정 및 UI 반영
+    public void SetState(GameState state)
     {
         CurrentState = state;
         UIManager.Instance?.ShowStateText(state.ToString()); 

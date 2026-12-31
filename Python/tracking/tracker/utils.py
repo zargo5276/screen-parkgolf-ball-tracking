@@ -4,7 +4,7 @@ import os
 
 # 카메라 번호와 해상도 불러오기 함수
 def load_camera_settings():
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     settings_path = os.path.join(base_dir, 'camSetting', 'connectedCam.txt')
     try:
         with open(settings_path, 'r') as f:

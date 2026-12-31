@@ -66,9 +66,9 @@ def setROIWithPerspectivePoints():
             logging.error("Can't open the Camera.")
             exit()
         
-        undistorted = cv2.undistort(frame, camera_matrix, dist_coeffs) # 렌즈 왜곡 보정 적용
+        # undistorted = cv2.undistort(frame, camera_matrix, dist_coeffs) # 렌즈 왜곡 보정 적용
 
-        temp = undistorted.copy()
+        temp = frame.copy()
         
         if len(points) < 4:
             for num, pt in enumerate(points):   # enumerate 는 리스트의 인덱스 넘버와 함께 불러오기기
@@ -103,7 +103,7 @@ def setROIWithPerspectivePoints():
                 config_saved = True
             
             # 투시변환 + ROI 적용 및 결과 표시
-            warped = cv2.warpPerspective(undistorted, matrix, (roi[2], roi[3])) # cv2.warpPerspective(undistorted, matrix, (roi[2], roi[3])) 함수 내부 수식 이해 X
+            warped = cv2.warpPerspective(frame, matrix, (roi[2], roi[3])) # cv2.warpPerspective(undistorted, matrix, (roi[2], roi[3])) 함수 내부 수식 이해 X
             cv2.putText(warped, "Completed! Hit the 'ESC' for exit or 'R' for reset.", (10, 30),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
             cv2.imshow("Select 4 Perspective Points", warped)

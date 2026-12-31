@@ -2,12 +2,11 @@
 using UnityEngine.SceneManagement;
 using System.Collections;
 
-// 게임의 흐름을 제어, 공과 홀을 관리
 public class BallManager : MonoBehaviour
 {
     public GameObject[] balls; // Ball_Hole1 ~ 5
-    public GameObject[] flags; // Flag_Hole1 ~ 5
-    public FollowCamera followCamera; 
+    public GameObject[] flags; // Flag_Hole1 ~ 5 
+    public FollowCamera followCamera; // 인스펙터에 연결
     public Vector3[] cameraOffsets;   // 홀별 카메라 오프셋 설정
     public MiniMapTracker miniMapTracker;
 
@@ -17,10 +16,9 @@ public class BallManager : MonoBehaviour
     private BallStateReceiver stateReceiver;
     private BallVelocityReceiver velocityReceiver;
 
-    private string lastState = "";
+    private int lastState = -99;
     private bool isShotProcessing = false;
 
-    // 각 홀의 시작 위치 저장
     void Awake()
     {
         startPoints = new Transform[balls.Length];
@@ -39,7 +37,6 @@ public class BallManager : MonoBehaviour
         StartCoroutine(CheckBallStateRoutine()); // 상태 확인 루틴 시작
     }
 
-    // 0.2초마다 공의 상태 확인하여 타격 처리
     IEnumerator CheckBallStateRoutine()
     {
         while (true)
@@ -52,36 +49,37 @@ public class BallManager : MonoBehaviour
             if (velocityReceiver == null)
                 velocityReceiver = GetCurrentBall().GetComponent<BallVelocityReceiver>();
 
-            if (stateReceiver != null && stateReceiver.ReadBallStatus())
+            if (stateReceiver != null)
             {
-                string state = stateReceiver.currentState.Trim();
+                int state = stateReceiver.GetBallState();
 
-                // 공이 정지 상태
-                if (state == "0" && lastState != "0")
+                if (state == 0 && lastState != 0)
                 {
-                    GameStateManager.Instance.SetState(GameState.Ready);
-                    lastState = "0";
+                    // ❌ GameStateManager 호출 제거
+                    // ❌ GameStateManager.Instance.SetState(GameState.Ready);
+
+                    lastState = 0;
                     isShotProcessing = false;
                 }
-                // 공이 타격 상태
-                else if (state == "1" && !isShotProcessing)
+                else if (state == 1 && !isShotProcessing)
                 {
-                    GameStateManager.Instance.SetState(GameState.Shot1);
-                    velocityReceiver?.ApplySpeedFromFile();
+                    GameStateManager.Instance.SetState(GameState.Shot);
+
+                    PlayHitEffect();
 
                     isShotProcessing = true;
-                    lastState = "1";
+                    lastState = 1;
                 }
             }
         }
     }
 
-    // 현재 홀의 공을 시작 위치로 이동
+
     public void MoveBallToStart()
     {
         for (int i = 0; i < balls.Length; i++)
         {
-            balls[i].SetActive(i == currentHole); // 현재 홀 공만 활성화
+            balls[i].SetActive(i == currentHole);
 
             // 디버그용 타격 초기화
             var hitter = balls[i].GetComponent<BallDebugHitter>();
@@ -95,6 +93,14 @@ public class BallManager : MonoBehaviour
             {
                 balls[i].transform.position = startPoints[i].position;
                 balls[i].transform.rotation = startPoints[i].rotation;
+
+                Rigidbody rb = balls[i].GetComponent<Rigidbody>();
+                if (rb != null)
+                {
+                    rb.linearVelocity = Vector3.zero;           // 이동 속도 초기화
+                    rb.angularVelocity = Vector3.zero;    // 회전 속도 초기화
+                    rb.Sleep();                           // Rigidbody를 수면 모드로 전환 (물리 중지)
+                }
 
                 if (followCamera != null)
                 {
@@ -119,32 +125,18 @@ public class BallManager : MonoBehaviour
         }
     }
 
-    // 현재 홀의 공에 속도 적용
-    public void ApplyBallSpeed()
-    {
-        GameObject currentBall = GetCurrentBall();
-        BallVelocityReceiver receiver = currentBall.GetComponent<BallVelocityReceiver>();
-        if (receiver != null)
-        {
-            receiver.ApplySpeedFromFile();
-        }
-    }
-    
-    // 다음 홀로 이동
     public void NextHole()
     {
-        currentHole++;
-        if (currentHole < balls.Length)
+        SceneManager.LoadScene("ParkGolfMapScene");
+    }
+
+    void PlayHitEffect()
+    {
+        GameObject ball = GetCurrentBall();
+        var effect = ball.transform.Find("HitEffect")?.GetComponent<ParticleSystem>();
+        if (effect != null)
         {
-            MoveBallToStart();
-            GameStateManager.Instance.SetState(GameState.Ready);
-            lastState = "0";
-            isShotProcessing = false;
-        }
-        else
-        {
-            Debug.Log("게임 종료! 메인 씬으로 이동합니다.");
-            SceneManager.LoadScene("MainScene");
+            effect.Play();
         }
     }
 

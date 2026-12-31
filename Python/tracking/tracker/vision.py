@@ -55,7 +55,7 @@ def detect_ball(bgr_img, hsv_range=None):
         return None
     lower, upper = hsv_range
     mask = cv2.inRange(hsv, lower, upper)
-    kernel = np.ones((3, 3), np.uint8)
+    kernel = np.ones((5, 5), np.uint8)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel, iterations=2)
 
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -95,3 +95,59 @@ def detect_ball_for13(blur_img):
         x, y, _ = circles[0][0]
         return (int(x), int(y))
     return None
+
+def detect_ball_from_mask(mask):
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    min_radius = 5
+    max_radius = 50
+    min_circularity = 0.7
+    best_center = None
+
+    for contour in contours:
+        ((x, y), radius) = cv2.minEnclosingCircle(contour)
+        if radius < min_radius or radius > max_radius:
+            continue
+        area = cv2.contourArea(contour)
+        perimeter = cv2.arcLength(contour, True)
+        if perimeter == 0:
+            continue
+        circularity = 4 * np.pi * area / (perimeter * perimeter)
+        if circularity > min_circularity:
+            best_center = (int(x), int(y))
+
+    return best_center
+
+def detect_ball_from_mask2(bgr_img, hsv_range=None):
+    if hsv_range is None:
+        return None
+
+    hsv = cv2.cvtColor(bgr_img, cv2.COLOR_BGR2HSV)
+    lower, upper = hsv_range
+    mask = cv2.inRange(hsv, lower, upper)
+
+    # 마스크 후처리
+    kernel = np.ones((5, 5), np.uint8)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+
+    # 컨투어 기반 중심 검출
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    min_radius = 5
+    max_radius = 50
+    min_circularity = 0.7
+    best_center = None
+
+    for contour in contours:
+        ((x, y), radius) = cv2.minEnclosingCircle(contour)
+        if radius < min_radius or radius > max_radius:
+            continue
+        area = cv2.contourArea(contour)
+        perimeter = cv2.arcLength(contour, True)
+        if perimeter == 0:
+            continue
+        circularity = 4 * np.pi * area / (perimeter * perimeter)
+        if circularity > min_circularity:
+            best_center = (int(x), int(y))
+            break  # 첫 번째로 유효한 중심을 바로 사용
+
+    return best_center
