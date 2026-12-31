@@ -1,9 +1,9 @@
-#include "pch.h"
+Ôªø#include "pch.h"
 #include "utils.hpp"
 #include <cmath>
 
 cv::Mat toGrayscale(const cv::Mat& image) {
-    CV_Assert(image.type() == CV_8UC3); // BGR 3√§≥Œ
+    CV_Assert(image.type() == CV_8UC3); // BGR 3Ï±ÑÎÑê
     cv::Mat gray(image.rows, image.cols, CV_8UC1);
 
     for (int y = 0; y < image.rows; ++y) {
@@ -32,7 +32,7 @@ cv::Point getAverageCenter(const std::vector<cv::Point>& positions) {
 
 double calcAngleDeg(const cv::Point& p1, const cv::Point& p2) {
     double dx = static_cast<double>(p2.x - p1.x);
-    double dy = static_cast<double>(p1.y - p2.y); // ªÛ¥‹ ±‚¡ÿ¿∏∑Œ ¿ß∞° +
+    double dy = static_cast<double>(p1.y - p2.y); // ÏÉÅÎã® Í∏∞Ï§ÄÏúºÎ°ú ÏúÑÍ∞Ä +
     double angleRad = std::atan2(dx, dy);
     return angleRad * 180.0 / CV_PI;
 }

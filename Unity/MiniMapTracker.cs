@@ -1,16 +1,16 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 using UnityEngine.UI;
 
 public class MiniMapTracker : MonoBehaviour
 {
-    public RectTransform miniMapUI;         // RawImageÀÇ RectTransform
+    public RectTransform miniMapUI;         // RawImageì˜ RectTransform
     public Camera miniMapCamera;
 
-    public Transform ballTarget;            // ÇöÀç °ø Transform
-    public RectTransform ballMarkerUI;      // °ø ¸¶Ä¿ (UI ¾ÆÀÌÄÜ)
+    public Transform ballTarget;            // í˜„ì¬ ê³µ Transform
+    public RectTransform ballMarkerUI;      // ê³µ ë§ˆì»¤ (UI ì•„ì´ì½˜)
 
-    public Transform flagTarget;            // ÇöÀç ÇÃ·¡±× Transform
-    public RectTransform flagMarkerUI;      // ÇÃ·¡±× ¸¶Ä¿ (UI ¾ÆÀÌÄÜ)
+    public Transform flagTarget;            // í˜„ì¬ í”Œë˜ê·¸ Transform
+    public RectTransform flagMarkerUI;      // í”Œë˜ê·¸ ë§ˆì»¤ (UI ì•„ì´ì½˜)
 
     void Update()
     {
@@ -25,7 +25,7 @@ public class MiniMapTracker : MonoBehaviour
         Vector3 viewportPos = miniMapCamera.WorldToViewportPoint(worldTarget.position);
         Vector2 size = miniMapUI.sizeDelta;
 
-        // Viewport (0~1) ¡æ UI À§Ä¡ º¯È¯
+        // Viewport (0~1) â†’ UI ìœ„ì¹˜ ë³€í™˜
         Vector2 anchoredPos = new Vector2(
             viewportPos.x * miniMapUI.rect.width,
             viewportPos.y * miniMapUI.rect.height

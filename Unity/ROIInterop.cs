@@ -1,8 +1,8 @@
-using System.Runtime.InteropServices;
+ï»¿using System.Runtime.InteropServices;
 
 public static class ROIInterop
 {
-    // roiWithPerspective.dllÀÇ RunROIMode ÇÔ¼ö È£Ãâ
+    // roiWithPerspective.dllì˜ RunROIMode í•¨ìˆ˜ í˜¸ì¶œ
     [DllImport("ParkGolf_CPP")]
     public static extern int RunROIMode(
         [MarshalAs(UnmanagedType.LPStr)] string calibDir,

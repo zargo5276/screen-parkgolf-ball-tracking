@@ -1,4 +1,4 @@
-#include "pch.h"
+ï»¿#include "pch.h"
 #include "BallTracking.hpp"
 #include "calibration.hpp"
 #include "vision.hpp"
@@ -28,7 +28,7 @@ extern "C" int TrackingReady() {
 
     cv::VideoCapture cap(0);
     if (!cap.isOpened()) {
-        std::cerr << "[ERROR] Ä«¸Þ¶ó ¿­±â ½ÇÆÐ\n";
+        std::cerr << "[ERROR] ì¹´ë©”ë¼ ì—´ê¸° ì‹¤íŒ¨\n";
         return -1;
     }
 
@@ -96,7 +96,7 @@ extern "C" int TrackingShot(float* speed, char* direction, int* ball_state) {
 
     cv::VideoCapture cap(0);
     if (!cap.isOpened()) {
-        std::cerr << "[ERROR] Ä«¸Þ¶ó ¿­±â ½ÇÆÐ\n";
+        std::cerr << "[ERROR] ì¹´ë©”ë¼ ì—´ê¸° ì‹¤íŒ¨\n";
         return -1;
     }
 

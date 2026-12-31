@@ -1,21 +1,21 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public class MainMenu : MonoBehaviour
 {
-    // ½ÃÀÛ ¹öÆ°: °ñÇÁ ¸Ê ¾À ·Îµå
+    // ì‹œì‘ ë²„íŠ¼: ê³¨í”„ ë§µ ì”¬ ë¡œë“œ
     public void OnStartClicked()
     {
         SceneManager.LoadScene("ParkGolfMapScene");
     }
 
-    // ¼³Á¤ ¹öÆ°: ¼³Á¤ ¾À ·Îµå
+    // ì„¤ì • ë²„íŠ¼: ì„¤ì • ì”¬ ë¡œë“œ
     public void OnSettingClicked()
     {
         SceneManager.LoadScene("SettingScene");
     }
 
-    // Á¾·á ¹öÆ°: ¾ÖÇÃ¸®ÄÉÀÌ¼Ç Á¾·á (¿¡µğÅÍ¿¡¼­´Â ÇÃ·¹ÀÌ ¸ğµå Á¾·á)
+    // ì¢…ë£Œ ë²„íŠ¼: ì• í”Œë¦¬ì¼€ì´ì…˜ ì¢…ë£Œ (ì—ë””í„°ì—ì„œëŠ” í”Œë ˆì´ ëª¨ë“œ ì¢…ë£Œ)
     public void OnExitClicked()
     {
         Application.Quit();

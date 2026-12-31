@@ -1,11 +1,11 @@
-#pragma once
+ï»¿#pragma once
 #include <opencv2/opencv.hpp>
 
-// ¿øÇü ±â¹İ °ø Å½Áö (Grayscale ÀÌ¹ÌÁö ÀÔ·Â)
+// ì›í˜• ê¸°ë°˜ ê³µ íƒì§€ (Grayscale ì´ë¯¸ì§€ ì…ë ¥)
 bool detectBallByShape(const cv::Mat& grayImg, cv::Point& centerOut);
 
-// HSV ¹üÀ§ ÃßÃâ (ÀÔ·Â: BGR ÀÌ¹ÌÁö, Áß½É ÁÂÇ¥)
+// HSV ë²”ìœ„ ì¶”ì¶œ (ì…ë ¥: BGR ì´ë¯¸ì§€, ì¤‘ì‹¬ ì¢Œí‘œ)
 void getHsvRange(const cv::Mat& bgrImg, const cv::Point& center, cv::Scalar& lower, cv::Scalar& upper, int size = 10);
 
-// HSV ±â¹İ °ø Å½Áö
+// HSV ê¸°ë°˜ ê³µ íƒì§€
 bool detectBall(const cv::Mat& bgrImg, const cv::Scalar& lower, const cv::Scalar& upper, cv::Point& centerOut);

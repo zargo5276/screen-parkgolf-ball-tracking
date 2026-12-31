@@ -1,18 +1,18 @@
-#pragma once
+ï»¿#pragma once
 #include <opencv2/opencv.hpp>
 #include <string>
 
-// RGB ¡æ Grayscale º¯È¯ (¼ö½Ä ±â¹İ)
+// RGB â†’ Grayscale ë³€í™˜ (ìˆ˜ì‹ ê¸°ë°˜)
 cv::Mat toGrayscale(const cv::Mat& image);
 
-// µÎ ÁÂÇ¥ »çÀÌ °Å¸®
+// ë‘ ì¢Œí‘œ ì‚¬ì´ ê±°ë¦¬
 double calcDistance(const cv::Point& p1, const cv::Point& p2);
 
-// Áß½ÉÁ¡ ¸®½ºÆ®ÀÇ Æò±Õ ÁÂÇ¥
+// ì¤‘ì‹¬ì  ë¦¬ìŠ¤íŠ¸ì˜ í‰ê·  ì¢Œí‘œ
 cv::Point getAverageCenter(const std::vector<cv::Point>& positions);
 
-// µÎ Á¡ »çÀÌ °¢µµ (deg) - yÃà ±âÁØ ½Ã°è ¹İ´ë ¹æÇâ
+// ë‘ ì  ì‚¬ì´ ê°ë„ (deg) - yì¶• ê¸°ì¤€ ì‹œê³„ ë°˜ëŒ€ ë°©í–¥
 double calcAngleDeg(const cv::Point& p1, const cv::Point& p2);
 
-// °¢µµ°ª¿¡ µû¸¥ ¹æÇâ ÅØ½ºÆ®
+// ê°ë„ê°’ì— ë”°ë¥¸ ë°©í–¥ í…ìŠ¤íŠ¸
 std::string getDirectionText(double angle);

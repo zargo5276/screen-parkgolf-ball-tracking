@@ -1,98 +1,56 @@
-# Unity 관련
-[Ll]ibrary/
-[Tt]emp/
-[Oo]bj/
-[Bb]uild/
-[Bb]uilds/
-Assets/AssetStoreTools*
-UserSettings/
-MemoryCaptures/
-Logs/
-.vs/
-*.csproj
-*.unityproj
-*.sln
-*.suo
-*.tmp
-*.user
-*.userprefs
-*.pidb
-*.booproj
-*.svd
-*.pdb
-*.mdb
-*.opendb
-*.VC.db
-
-# Unity Meta 파일 백업 (필요 없으면 유지 가능)
-*.bak
-*.backup
-
-# Python 관련
-Python/__pycache__/
+# Python
+__pycache__/
 *.py[cod]
-*.so
-*.egg
-*.egg-info/
-dist/
-build/
-*.log
 
-# Jupyter Notebook checkpoint
-.ipynb_checkpoints
+# 실행하면 생기는 파일 (폴더 자리만 남긴다)
+Python/log/*
+!Python/log/.gitkeep
+Python/testvideo/*
+!Python/testvideo/.gitkeep
+Python/capture/
+Python/camSetting/calib_images/
 
-# Mac OS / Windows / Linux 시스템 파일
-.DS_Store
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-*.swp
-
-# VSCode 설정 제외 (옵션)
-.vscode/
-
-# PyCharm 설정 제외 (옵션)
-.idea/
-
-# 결과 및 캡처 이미지 
-result/
-capture/
-
-# =========================
-# 테스트용 비디오 및 결과물
-# =========================
-source/
-예비 테스트 영상/
-OpenCV_TP/OpenCV_CPP/OpenCV_CPP/video/
-OpenCV_TP/OpenCV_CPP/OpenCV_CPP/result/
-OpenCV_TP/OpenCV_CPP/OpenCV_CPP/capture/
-
-# =========================
-# 유니티 호출 카메라 API 및 함수 값
-# =========================
-카메라 API 및 함수 값/
-
-# =========================
-# 기타
-# =========================
+# 영상
 *.mp4
+*.MP4
 *.avi
 *.mov
 *.mkv
-*.bmp
-*.csv
-*.json
-*.xml
-*.yaml
-*.yml
 
-# =========================
-# 기타
-# =========================
-TestCase/
-C/
-py2c/
-C/OpenCV_CPP/
-C/opencv/
-C/ParkGolf_CPP/.vs/
-C/ParkGolf_CPP/ParkGolf_CPP.sln
+# Visual Studio와 C++ 빌드 결과물
+.vs/
+x64/
+Debug/
+Release/
+*.obj
+*.pch
+*.ilk
+*.idb
+*.ipdb
+*.iobj
+*.pdb
+*.tlog
+*.lastbuildstate
+*.recipe
+*.dll
+*.lib
+*.exp
+*.exe
+*.user
+*.suo
+*.VC.db
+
+# Unity
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+[Bb]uild/
+UserSettings/
+
+# 편집기와 운영체제
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
