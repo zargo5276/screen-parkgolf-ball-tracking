@@ -20,7 +20,7 @@
   - 0.0.8판: 이진화와 윤곽선으로 공을 찾고 Ready, Shot을 판정(`trackingTest_0.0.8.py`)
   - 0.0.10, 0.0.11판: 8방향 판정 함수와 Ready 판정 로직을 팀장과 함께 작성 (커밋은 팀장 계정)
 - HSV 색 필터링 실험(`test_hsv*.py`)
-- C++로 만든 첫 추적 시제품 (2025.03, 원형 검출, 궤적, 속도, 상태 판정. 저장소에는 없음)
+- C++로 만든 첫 추적 시제품(`C/Prototype/main.cpp`, 2025.03): 원형 검출, 궤적, 속도, 상태 판정
 
 **시험과 성능 비교**
 - 시험 항목 정리, 영상별 추적 영역 설정
@@ -103,7 +103,9 @@ OpenCV의 이미지 저장(`imwrite`)은 경로에 한글이 있거나 OneDrive�
 
    ESC를 누르면 끝나고, 결과는 `Python/log/result.txt`에 남는다.
 
-C++ 프로젝트를 빌드하려면 환경 변수 `OPENCV_DIR`가 OpenCV 설치 폴더(`build` 폴더가 들어 있는 곳, 예: `C:\opencv`)를 가리켜야 한다.
+`C/Prototype/main.cpp`는 파일 하나짜리 첫 시제품이다. C++17과 OpenCV로 컴파일하고, 실행하는 폴더에 `video/test_video_1.mp4`를 두고 돌린다. 공의 좌표와 속도는 `result/trajectory_and_speed.txt`에, 상태가 바뀐 순간의 화면은 `capture/`에 저장된다.
+
+DLL 프로젝트를 빌드하려면 환경 변수 `OPENCV_DIR`가 OpenCV 설치 폴더(`build` 폴더가 들어 있는 곳, 예: `C:\opencv`)를 가리켜야 한다.
 
 ## 폴더 구성
 
@@ -113,6 +115,7 @@ C++ 프로젝트를 빌드하려면 환경 변수 `OPENCV_DIR`가 OpenCV 설치 
 | `Python/camSetResult/` | 위 설정의 결과값(보정 행렬, 왜곡 계수, 네 점 좌표) |
 | `Python/tracking/` | 추적 프로그램. `trackingTest_*.py`는 판마다 남긴 영상 시험판, `tracking_camera.py`는 카메라 실시간판 |
 | `Python/tracking/tracker/` | 공통 함수(보정값 읽기, 공 검출, 거리와 각도 계산) |
+| `C/Prototype/` | C++로 만든 첫 추적 시제품(2025.03). HoughCircles로 원을 찾아 궤적과 속도를 기록 |
 | `C/ParkGolf_CPP/` | Python 로직을 옮긴 Windows DLL |
 | `C/test/` | DLL을 불러 `RunROIMode`를 시험하는 콘솔 프로그램 |
 | `Unity/` | 게임 쪽 C# 스크립트(DLL 호출, 공 이동, 설정 화면, 미니맵) |
